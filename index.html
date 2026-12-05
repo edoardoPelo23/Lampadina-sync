@@ -1,488 +1,1029 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lampadina Sync - Operatore & Spettatore</title>
-  <style>
-    :root {
-      --bg-dark: #0f172a;
-      --card-bg: #1e293b;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --danger: #ef4444;
-      --bulb-off: #334155;
-      --bulb-on: #facc15;
-      --bulb-glow: rgba(250, 204, 21, 0.65);
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tabellone Basket — lampadina-sync</title>
+<style>
+  :root{
+    --bg:#0e1015; --panel:#171a21; --panel-2:#1f232c; --border:#2b303c;
+    --fg:#eef0f4; --fg-dim:#9aa1b0; --accent:#ff7a1a; --accent-2:#1a7dff;
+    --good:#1aa35a; --warn:#e8b100; --bad:#e23b3b;
+    --mono:'JetBrains Mono','Space Grotesk',ui-monospace,monospace;
+    --sans:'Inter',system-ui,sans-serif;
+    --disp:'Space Grotesk',var(--sans);
+  }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
+  *{box-sizing:border-box;}
+  html,body{height:100%; margin:0;}
+  body{
+    background:var(--bg); color:var(--fg); font-family:var(--sans);
+    padding-left:max(14px, env(safe-area-inset-left,0px));
+    padding-right:max(14px, env(safe-area-inset-right,0px));
+  }
+  h1,h2,h3{font-family:var(--disp); margin:0;}
+  button,input{font-family:var(--sans);}
+  button{cursor:pointer;}
+  .tabular{font-variant-numeric:tabular-nums;}
 
-    body {
-      background-color: var(--bg-dark);
-      color: var(--text-main);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
+  /* ---------- Top switch bar ---------- */
+  #modeBar{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:10px 0; flex-wrap:wrap;
+  }
+  #modeBar .left-group{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  #modeBar .tabs{
+    display:flex; gap:6px; background:var(--panel-2); padding:4px;
+    border-radius:10px; border:1px solid var(--border);
+  }
+  #modeBar button.tab{
+    border:none; background:transparent; color:var(--fg-dim); font-weight:600; font-size:13px;
+    padding:8px 14px; border-radius:7px; letter-spacing:.02em;
+  }
+  #modeBar button.tab.active{background:var(--accent); color:#1a1006;}
+  .sync-pill{
+    font-size:12px; padding:6px 10px; border-radius:999px;
+    border:1px solid var(--border); background:var(--panel); color:var(--fg-dim);
+  }
+  .sync-pill.ok{border-color:rgba(26,163,90,.45); color:#6ce5a3;}
+  .sync-pill.warn{border-color:rgba(232,177,0,.45); color:#ffd447;}
 
-    .container {
-      width: 100%;
-      max-width: 480px;
-      background: var(--card-bg);
-      border-radius: 20px;
-      padding: 32px 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-      text-align: center;
-    }
+  #hideBarBtn{
+    border:1px solid var(--border); background:var(--panel); color:var(--fg-dim);
+    padding:8px 12px; border-radius:7px; font-size:13px;
+  }
+  body.bar-hidden #modeBar{display:none;}
+  #showBarBtn{
+    display:none; position:fixed; top:max(10px, env(safe-area-inset-top,0px)); right:max(10px, env(safe-area-inset-right,0px));
+    z-index:50; opacity:.45; border:1px solid #444; background:#000; color:#ccc;
+    width:36px; height:36px; border-radius:50%; font-size:16px;
+  }
+  body.bar-hidden #showBarBtn{display:block;}
 
-    h1 {
-      font-size: 1.75rem;
-      margin-bottom: 8px;
-    }
+  /* ================= SPETTATORE ================= */
+  #viewSpettatore{display:none;}
+  body.view-spettatore #viewSpettatore{display:block;}
+  body.view-spettatore #viewOperatore{display:none;}
 
-    p.subtitle {
-      color: var(--text-muted);
-      font-size: 0.95rem;
-      margin-bottom: 28px;
-    }
+  .board{
+    background:#000; border-radius:14px; padding:clamp(10px,2vw,28px);
+    display:grid; gap:clamp(8px,1.4vw,18px);
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "period period"
+      "home away"
+      "clock clock"
+      "shot shot"
+      "foot foot";
+  }
+  body.bar-hidden .board{border-radius:0; min-height:100vh;}
 
-    .hidden {
-      display: none !important;
-    }
+  .period-row{grid-area:period; display:flex; justify-content:center; align-items:center; gap:14px;}
+  .period-label{color:#ffb347; font-family:var(--mono); font-weight:700; font-size:clamp(14px,2vw,22px); letter-spacing:.15em;}
+  .period-value{color:#fff; font-family:var(--disp); font-weight:800; font-size:clamp(28px,5vw,56px); line-height:1;}
+  .poss-arrow{font-size:clamp(20px,3vw,34px); transition:opacity .2s;}
+  .poss-arrow.home{color:#ff7a1a;} .poss-arrow.away{color:#1a9dff;}
 
-    /* Bottoni */
-    .btn {
-      width: 100%;
-      padding: 16px 20px;
-      border: none;
-      border-radius: 12px;
-      font-size: 1.05rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.1s ease, background-color 0.2s ease;
-      margin-bottom: 14px;
-    }
+  .team-col{display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0;}
+  .team-col.home{grid-area:home;} .team-col.away{grid-area:away;}
+  .team-name{
+    color:#9fb3c8; font-family:var(--disp); font-weight:700; letter-spacing:.08em;
+    font-size:clamp(14px,2.6vw,30px); text-transform:uppercase; text-align:center;
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .team-score{
+    font-family:var(--mono); font-weight:800; line-height:.95;
+    font-size:clamp(60px,14vw,180px); letter-spacing:-.02em;
+  }
+  .team-col.home .team-score{color:#ff8c3a; text-shadow:0 0 28px rgba(255,124,26,.45);}
+  .team-col.away .team-score{color:#3aa6ff; text-shadow:0 0 28px rgba(26,160,255,.45);}
 
-    .btn:active {
-      transform: scale(0.98);
-    }
+  .fouls-row{display:flex; align-items:center; gap:8px;}
+  .foul-dot{width:11px; height:11px; border-radius:50%; background:#333; border:1px solid #555;}
+  .foul-dot.lit{background:#ff4040; border-color:#ff8080;}
+  .bonus-chip{
+    font-family:var(--disp); font-weight:800; font-size:clamp(11px,1.6vw,16px);
+    color:#120600; background:#ffcf33; border-radius:6px; padding:2px 8px; letter-spacing:.08em;
+    visibility:hidden;
+  }
+  .bonus-chip.show{visibility:visible;}
 
-    .btn-primary {
-      background-color: var(--accent);
-      color: white;
-    }
+  .timeouts-row{display:flex; gap:7px;}
+  .to-dot{width:13px; height:13px; border-radius:3px; background:#2a2a2a; border:1px solid #4a4a4a;}
+  .to-dot.avail{background:#ffd34d; border-color:#fff0b3;}
 
-    .btn-primary:hover {
-      background-color: var(--accent-hover);
-    }
+  .clock-wrap{grid-area:clock; display:flex; justify-content:center; align-items:baseline;}
+  .game-clock{
+    font-family:var(--mono); font-weight:800; color:#fff; line-height:1;
+    font-size:clamp(70px,16vw,220px); letter-spacing:-.01em;
+  }
+  .game-clock .tenths{font-size:.45em; color:#ffd166;}
+  .game-clock.danger{color:#ff3b3b; animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
 
-    .btn-secondary {
-      background-color: #334155;
-      color: white;
-    }
+  .shot-wrap{grid-area:shot; display:flex; justify-content:center;}
+  .shot-clock{
+    font-family:var(--mono); font-weight:800; color:#39ff6a; line-height:1;
+    font-size:clamp(46px,9vw,110px); border:4px solid #214d2e; border-radius:16px;
+    padding:4px 26px; background:#07140a;
+  }
+  .shot-clock.warn{color:#ffb020; border-color:#5a4214; background:#1a1206;}
+  .shot-clock.crit{color:#ff2d2d; border-color:#5a1414; background:#1a0707; animation:pulse .6s infinite;}
+  .shot-clock.off{display:none;}
 
-    .btn-secondary:hover {
-      background-color: #475569;
-    }
+  .foot-row{grid-area:foot; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .foot-block{display:flex; flex-direction:column; gap:6px; align-items:center; flex:1; min-width:140px;}
+  .foot-block .lbl{color:#7c8698; font-size:clamp(9px,1.2vw,12px); font-weight:700; letter-spacing:.14em; font-family:var(--mono);}
 
-    .btn-toggle-on {
-      background-color: #eab308;
-      color: #0f172a;
-      font-size: 1.2rem;
-      padding: 20px;
-    }
+  /* ================= OPERATORE & LOGIN ================= */
+  #viewOperatore{display:none;}
+  body.view-operatore #viewOperatore{display:block;}
+  body.view-operatore #viewSpettatore{display:none;}
 
-    .btn-toggle-off {
-      background-color: #475569;
-      color: #f8fafc;
-      font-size: 1.2rem;
-      padding: 20px;
-    }
+  .auth-card{
+    max-width:440px; margin:28px auto; background:var(--panel); border:1px solid var(--border);
+    border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:12px;
+  }
+  .auth-card label{font-size:12px; color:var(--fg-dim); font-weight:600;}
+  .auth-card input{
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--fg); font-size:14px;
+  }
+  .auth-msg{font-size:12px; color:#ff8c8c; min-height:18px;}
 
-    .btn-back {
-      background: transparent;
-      border: 1px solid #475569;
-      color: var(--text-muted);
-      padding: 10px 16px;
-      font-size: 0.9rem;
-      margin-top: 16px;
-      margin-bottom: 0;
-    }
+  .op-top-bar{
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    margin-bottom:12px; flex-wrap:wrap; font-size:13px; color:var(--fg-dim);
+  }
 
-    /* Form Login */
-    input[type="password"] {
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: white;
-      font-size: 1rem;
-      margin-bottom: 14px;
-      outline: none;
-    }
+  .op-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; padding-bottom:30px;}
+  .op-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px 16px;
+    display:flex; flex-direction:column; gap:10px; min-width:0;
+  }
+  .op-card h3{font-size:13px; letter-spacing:.09em; text-transform:uppercase; color:var(--fg-dim); font-weight:700;}
+  .op-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .op-row label{font-size:12px; color:var(--fg-dim); font-weight:600;}
 
-    input[type="password"]:focus {
-      border-color: var(--accent);
-    }
+  .btn{
+    border:1px solid var(--border); background:var(--panel-2); color:var(--fg);
+    border-radius:10px; padding:12px 10px; font-weight:700; font-size:15px;
+    min-width:54px; text-align:center; transition:transform .05s;
+  }
+  .btn:active{transform:scale(.94);}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#1a1006;}
+  .btn.blue{background:var(--accent-2); border-color:var(--accent-2); color:#06111f;}
+  .btn.good{background:var(--good); border-color:var(--good); color:#06180d;}
+  .btn.bad{background:var(--bad); border-color:var(--bad); color:#1f0505;}
+  .btn.ghost{background:transparent;}
+  .btn.wide{flex:1;}
+  .btn.big{font-size:20px; padding:16px 10px;}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
 
-    .error-msg {
-      color: var(--danger);
-      font-size: 0.9rem;
-      margin-bottom: 14px;
-      min-height: 20px;
-    }
+  .score-pad{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+  .team-input{
+    width:100%; padding:10px; border-radius:8px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--fg); font-weight:700; font-size:14px;
+  }
+  .clock-display{font-family:var(--mono); font-size:34px; font-weight:800; text-align:center; letter-spacing:.02em;}
+  .manual-time{display:flex; gap:6px; align-items:center; justify-content:center;}
+  .manual-time input{
+    width:58px; text-align:center; font-family:var(--mono); font-size:16px; padding:8px 4px;
+    border-radius:8px; border:1px solid var(--border); background:var(--panel-2); color:var(--fg);
+  }
+  .period-pad{display:flex; align-items:center; gap:10px; justify-content:center;}
+  .period-big{font-family:var(--disp); font-size:26px; font-weight:800; min-width:46px; text-align:center;}
+  .foul-pad, .to-pad{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .foul-count{font-family:var(--mono); font-size:22px; font-weight:800; min-width:28px; text-align:center;}
+  .hint{font-size:11px; color:var(--fg-dim); line-height:1.5;}
+  .danger-zone{border-color:var(--bad);}
+  .footer-hint{text-align:center; color:var(--fg-dim); font-size:11px; padding:14px 0;}
+  .hidden{display:none !important;}
 
-    /* Lampadina Spettatore (Grande) */
-    .bulb-wrapper {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      margin: 24px 0;
-    }
-
-    .bulb-large {
-      width: 160px;
-      height: 160px;
-      border-radius: 50%;
-      background-color: var(--bulb-off);
-      transition: all 0.25s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      border: 4px solid #475569;
-    }
-
-    .bulb-large.on {
-      background-color: var(--bulb-on);
-      border-color: #fef08a;
-      box-shadow: 0 0 60px 20px var(--bulb-glow);
-    }
-
-    .bulb-base {
-      width: 64px;
-      height: 28px;
-      background: #64748b;
-      border-radius: 0 0 12px 12px;
-      margin-top: -6px;
-    }
-
-    .status-label {
-      margin-top: 20px;
-      font-size: 1.4rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-    }
-
-    /* Mini Lampadina Operatore (Riferimento) */
-    .ref-box {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .ref-info {
-      text-align: left;
-    }
-
-    .ref-info span {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .ref-info strong {
-      font-size: 1.1rem;
-    }
-
-    .bulb-mini {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background-color: var(--bulb-off);
-      border: 2px solid #475569;
-      transition: all 0.25s ease;
-    }
-
-    .bulb-mini.on {
-      background-color: var(--bulb-on);
-      border-color: #fef08a;
-      box-shadow: 0 0 22px 6px var(--bulb-glow);
-    }
-
-    .conn-status {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-top: 12px;
-    }
-  </style>
+  @media (max-width:640px){
+    .op-grid{grid-template-columns:1fr;}
+  }
+</style>
 </head>
 <body>
 
-  <div class="container">
-    <!-- 1. SCHERMATA INIZIALE -->
-    <section id="view-home">
-      <h1>Lampadina Sync</h1>
-      <p class="subtitle">Scegli come vuoi entrare nel sistema</p>
+<button id="showBarBtn" title="Mostra barra" aria-label="Mostra barra">☰</button>
 
-      <button class="btn btn-primary" onclick="goToView('spectator')">
-        Entra come Spettatore
-      </button>
-      <button class="btn btn-secondary" onclick="goToView('operator')">
-        Entra come Operatore
-      </button>
-    </section>
+<div id="modeBar">
+  <div class="left-group">
+    <div class="tabs" role="tablist" aria-label="Modalità vista">
+      <button class="tab" id="tabSpettatore" role="tab">📺 Spettatore</button>
+      <button class="tab" id="tabOperatore" role="tab">🎛️ Operatore</button>
+    </div>
+    <span class="sync-pill warn" id="syncStatus">Inizializzazione...</span>
+  </div>
+  <button id="hideBarBtn">Nascondi barra / Schermo intero</button>
+</div>
 
-    <!-- 2. SCHERMATA SPETTATORE -->
-    <section id="view-spectator" class="hidden">
-      <h1>Vista Spettatore</h1>
-      <p class="subtitle">Aggiornamento automatico in tempo reale</p>
+<!-- ============ VISTA SPETTATORE ============ -->
+<section id="viewSpettatore">
+  <div class="board">
+    <div class="period-row">
+      <span class="poss-arrow home" id="possIndL">◀</span>
+      <span class="period-label">PERIODO</span>
+      <span class="period-value tabular" id="periodVal">1</span>
+      <span class="poss-arrow away" id="possIndR">▶</span>
+    </div>
 
-      <div class="bulb-wrapper">
-        <div id="spectator-bulb" class="bulb-large"></div>
-        <div class="bulb-base"></div>
-        <div id="spectator-status" class="status-label">CARICAMENTO...</div>
+    <div class="team-col home">
+      <div class="team-name" id="homeNameBoard">CASA</div>
+      <div class="team-score tabular" id="homeScoreBoard">0</div>
+      <div class="fouls-row" id="homeFoulsBoard"></div>
+      <div class="bonus-chip" id="homeBonus">BONUS</div>
+      <div class="timeouts-row" id="homeTOBoard"></div>
+    </div>
+
+    <div class="team-col away">
+      <div class="team-name" id="awayNameBoard">OSPITI</div>
+      <div class="team-score tabular" id="awayScoreBoard">0</div>
+      <div class="fouls-row" id="awayFoulsBoard"></div>
+      <div class="bonus-chip" id="awayBonus">BONUS</div>
+      <div class="timeouts-row" id="awayTOBoard"></div>
+    </div>
+
+    <div class="clock-wrap">
+      <span class="game-clock tabular" id="gameClockBoard">10:00</span>
+    </div>
+
+    <div class="shot-wrap">
+      <span class="shot-clock tabular" id="shotClockBoard">24</span>
+    </div>
+
+    <div class="foot-row">
+      <div class="foot-block">
+        <span class="lbl">FALLI CASA</span>
       </div>
-
-      <button class="btn btn-back" onclick="goToView('home')">Torna alla scelta</button>
-    </section>
-
-    <!-- 3. LOGIN OPERATORE -->
-    <section id="view-login" class="hidden">
-      <h1>Accesso Operatore</h1>
-      <p class="subtitle">Inserisci la password per controllare la lampadina</p>
-
-      <form id="login-form">
-        <input
-          type="password"
-          id="operator-password"
-          placeholder="Password operatore"
-          value="123456"
-          required
-          autocomplete="current-password"
-        />
-        <div id="login-error" class="error-msg"></div>
-        <button type="submit" class="btn btn-primary" id="login-submit-btn">
-          Accedi
-        </button>
-      </form>
-
-      <button class="btn btn-back" onclick="goToView('home')">Annulla</button>
-    </section>
-
-    <!-- 4. CONSOLE OPERATORE -->
-    <section id="view-operator" class="hidden">
-      <h1>Console Operatore</h1>
-      <p class="subtitle">Controllo remoto sincronizzato</p>
-
-      <!-- Mini lampadina di riferimento -->
-      <div class="ref-box">
-        <div class="ref-info">
-          <span>Riferimento pubblico</span>
-          <strong id="operator-ref-text">SPENTA</strong>
-        </div>
-        <div id="operator-bulb-mini" class="bulb-mini"></div>
+      <div class="foot-block">
+        <span class="lbl" id="statusLine">—</span>
       </div>
+      <div class="foot-block">
+        <span class="lbl">FALLI OSPITI</span>
+      </div>
+    </div>
+  </div>
+</section>
 
-      <!-- Bottone principale -->
-      <button id="toggle-bulb-btn" class="btn btn-toggle-on" onclick="toggleBulb()">
-        ACCENDI LAMPADINA
-      </button>
-
-      <button class="btn btn-back" onclick="logoutOperator()">Esci e torna alla Home</button>
-    </section>
-
-    <div id="firebase-conn" class="conn-status">Connessione al database...</div>
+<!-- ============ VISTA OPERATORE ============ -->
+<section id="viewOperatore">
+  <div id="authPanel" class="auth-card">
+    <h2>Accesso Operatore</h2>
+    <div class="hint">Account: <strong>sitoattivato@operatore.com</strong></div>
+    <div>
+      <label for="opPassword">Password operatore</label>
+      <input type="password" id="opPassword" value="123456" autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button class="btn primary wide" id="loginBtn">Accedi come Operatore</button>
+    <div class="auth-msg" id="authMsg"></div>
   </div>
 
-  <!-- Firebase SDK Modulare (v11) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      onAuthStateChanged,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-    import {
-      getDatabase,
-      ref,
-      onValue,
-      set
-    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  <div id="operatorPanel" class="hidden">
+    <div class="op-top-bar">
+      <span id="opUserLabel">Operatore connesso</span>
+      <button class="btn ghost" id="logoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
+    </div>
 
-    // Email dell'utente operatore su Firebase Authentication
-    const OPERATOR_EMAIL = "sitoattivato@operatore.com";
+    <div class="op-grid">
+      <div class="op-card">
+        <h3>Nomi squadre</h3>
+        <div class="op-row">
+          <label style="min-width:50px">Casa</label>
+          <input class="team-input" id="homeNameInput" maxlength="14" value="CASA">
+        </div>
+        <div class="op-row">
+          <label style="min-width:50px">Ospiti</label>
+          <input class="team-input" id="awayNameInput" maxlength="14" value="OSPITI">
+        </div>
+      </div>
 
-    // Configurazione del tuo progetto Firebase "lampadina-sync"
-    const firebaseConfig = {
-      apiKey: "AIzaSyB8HvLi3alJed2ztrqfRBEDerW97NZF510",
-      authDomain: "lampadina-sync.firebaseapp.com",
-      databaseURL: "https://lampadina-sync-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "lampadina-sync",
-      storageBucket: "lampadina-sync.firebasestorage.app",
-      messagingSenderId: "588386658522",
-      appId: "1:588386658522:web:56f416aee0bf329cfb1de3"
-    };
+      <div class="op-card">
+        <h3>Punteggio — Casa</h3>
+        <div class="clock-display tabular" id="homeScoreOp">0</div>
+        <div class="score-pad">
+          <button class="btn good" data-score="home:1">+1</button>
+          <button class="btn good" data-score="home:2">+2</button>
+          <button class="btn good" data-score="home:3">+3</button>
+          <button class="btn bad" data-score="home:-1">-1</button>
+        </div>
+      </div>
 
-    // Inizializzazione Firebase
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
+      <div class="op-card">
+        <h3>Punteggio — Ospiti</h3>
+        <div class="clock-display tabular" id="awayScoreOp">0</div>
+        <div class="score-pad">
+          <button class="btn good" data-score="away:1">+1</button>
+          <button class="btn good" data-score="away:2">+2</button>
+          <button class="btn good" data-score="away:3">+3</button>
+          <button class="btn bad" data-score="away:-1">-1</button>
+        </div>
+      </div>
 
-    // Riferimento al nodo del database per la lampadina
-    const bulbRef = ref(db, "lampadina/accesa");
+      <div class="op-card">
+        <h3>Cronometro partita</h3>
+        <div class="clock-display tabular" id="gameClockOp">10:00</div>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn primary wide big" id="gameStartStop">START</button>
+          <button class="btn ghost wide" id="gameReset">RESET 10:00</button>
+        </div>
+        <div class="manual-time">
+          <input type="number" id="manMin" min="0" max="20" value="10">
+          <span>:</span>
+          <input type="number" id="manSec" min="0" max="59" value="00">
+          <button class="btn blue" id="manSet">Imposta</button>
+        </div>
+        <div class="hint">Barra spaziatrice = Start/Stop tempo partita</div>
+      </div>
 
-    // Stato locale
-    let currentBulbState = false;
-    let currentUser = null;
-    let requestedView = "home";
+      <div class="op-card">
+        <h3>Cronometro 24 secondi</h3>
+        <div class="clock-display tabular" id="shotClockOp">24</div>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn primary wide big" id="shotStartStop">START</button>
+        </div>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn ghost wide" id="shotReset24">RESET 24s</button>
+          <button class="btn ghost wide" id="shotReset14">RESET 14s</button>
+        </div>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn ghost wide" id="shotToggleOff">Spegni / Mostra 24s</button>
+        </div>
+      </div>
 
-    // Elementi DOM
-    const views = {
-      home: document.getElementById("view-home"),
-      spectator: document.getElementById("view-spectator"),
-      login: document.getElementById("view-login"),
-      operator: document.getElementById("view-operator")
-    };
+      <div class="op-card">
+        <h3>Periodo</h3>
+        <div class="period-pad">
+          <button class="btn" id="periodMinus">−</button>
+          <span class="period-big tabular" id="periodOp">1</span>
+          <button class="btn" id="periodPlus">+</button>
+        </div>
+        <button class="btn wide ghost" id="resetFoulsQuarter">Azzera falli squadra (inizio quarto)</button>
+      </div>
 
-    const spectatorBulb = document.getElementById("spectator-bulb");
-    const spectatorStatus = document.getElementById("spectator-status");
-    const operatorBulbMini = document.getElementById("operator-bulb-mini");
-    const operatorRefText = document.getElementById("operator-ref-text");
-    const toggleBulbBtn = document.getElementById("toggle-bulb-btn");
-    const connStatus = document.getElementById("firebase-conn");
+      <div class="op-card">
+        <h3>Falli di squadra — Casa</h3>
+        <div class="foul-pad">
+          <button class="btn bad" data-foul="home:-1">-1</button>
+          <span class="foul-count tabular" id="homeFoulOp">0</span>
+          <button class="btn good" data-foul="home:1">+1</button>
+        </div>
+      </div>
 
-    // Funzione di navigazione tra le schermate
-    window.goToView = function (viewName) {
-      requestedView = viewName;
-      Object.values(views).forEach((el) => el.classList.add("hidden"));
+      <div class="op-card">
+        <h3>Falli di squadra — Ospiti</h3>
+        <div class="foul-pad">
+          <button class="btn bad" data-foul="away:-1">-1</button>
+          <span class="foul-count tabular" id="awayFoulOp">0</span>
+          <button class="btn good" data-foul="away:1">+1</button>
+        </div>
+      </div>
 
-      if (viewName === "operator") {
-        if (currentUser) {
-          views.operator.classList.remove("hidden");
-        } else {
-          document.getElementById("login-error").textContent = "";
-          views.login.classList.remove("hidden");
-        }
-      } else {
-        views[viewName].classList.remove("hidden");
+      <div class="op-card">
+        <h3>Timeout — Casa</h3>
+        <div class="to-pad">
+          <button class="btn blue wide" data-to="home:use">Chiama timeout</button>
+          <button class="btn ghost wide" data-to="home:reset">Ripristina</button>
+        </div>
+        <div class="hint" id="homeToHint">Disponibili: 2 / 2</div>
+      </div>
+
+      <div class="op-card">
+        <h3>Timeout — Ospiti</h3>
+        <div class="to-pad">
+          <button class="btn blue wide" data-to="away:use">Chiama timeout</button>
+          <button class="btn ghost wide" data-to="away:reset">Ripristina</button>
+        </div>
+        <div class="hint" id="awayToHint">Disponibili: 2 / 2</div>
+      </div>
+
+      <div class="op-card">
+        <h3>Possesso alternato</h3>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn wide big" id="possToggle">Inverti freccia →</button>
+        </div>
+      </div>
+
+      <div class="op-card">
+        <h3>Sirena</h3>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn primary wide big" id="sirenBtn">🔊 SUONA SIRENA</button>
+        </div>
+        <div class="hint">La sirena suona anche in automatico allo scadere del tempo partita o dei 24 secondi.</div>
+      </div>
+
+      <div class="op-card danger-zone">
+        <h3>Reset partita</h3>
+        <div class="op-row" style="justify-content:center">
+          <button class="btn bad wide big" id="resetGameBtn">RESET TOTALE PARTITA</button>
+        </div>
+      </div>
+    </div>
+    <div class="footer-hint">Tabellone Basket · sincronizzato su Firebase Realtime Database</div>
+  </div>
+</section>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+  /* =====================================================================
+     1. CONFIGURAZIONE FIREBASE (lampadina-sync)
+  ===================================================================== */
+  const OPERATOR_EMAIL = "sitoattivato@operatore.com";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB8HvLi3alJed2ztrqfRBEDerW97NZF510",
+    authDomain: "lampadina-sync.firebaseapp.com",
+    databaseURL: "https://lampadina-sync-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "lampadina-sync",
+    storageBucket: "lampadina-sync.firebasestorage.app",
+    messagingSenderId: "588386658522",
+    appId: "1:588386658522:web:56f416aee0bf329cfb1de3"
+  };
+  const DB_PATH = "scoreboard/basket";
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  const dbRef = ref(db, DB_PATH);
+
+  let isOperatorAuthed = false;
+  let applyingRemote = false;
+
+  /* =====================================================================
+     2. STATO CENTRALE DELLA PARTITA
+  ===================================================================== */
+  const gameState = {
+    teams: {
+      home: { name: "CASA",   score: 0, fouls: 0, timeoutsTotal: 2, timeoutsLeft: 2 },
+      away: { name: "OSPITI", score: 0, fouls: 0, timeoutsTotal: 2, timeoutsLeft: 2 }
+    },
+    period: 1,
+    possession: "home",
+    gameClock: { ms: 10 * 60 * 1000, running: false, periodLengthMs: 10 * 60 * 1000 },
+    shotClock: { ms: 24000, running: false, enabled: true },
+    sirenTrigger: 0,
+    lastUpdated: 0
+  };
+
+  function setSyncPill(text, mode){
+    const el = document.getElementById("syncStatus");
+    el.textContent = text;
+    el.classList.remove("ok", "warn");
+    if (mode) el.classList.add(mode);
+  }
+
+  function saveLocal(){
+    try { localStorage.setItem("basket_scoreboard_state", JSON.stringify(gameState)); } catch(e){}
+  }
+
+  function loadLocal(){
+    try {
+      const raw = localStorage.getItem("basket_scoreboard_state");
+      if (!raw) return;
+      applySnapshotData(JSON.parse(raw), false);
+    } catch(e){}
+  }
+
+  function applySnapshotData(data, fromRemote){
+    if (!data || typeof data !== "object") return;
+    applyingRemote = true;
+    try {
+      if (data.teams?.home) Object.assign(gameState.teams.home, data.teams.home);
+      if (data.teams?.away) Object.assign(gameState.teams.away, data.teams.away);
+      if (data.period !== undefined) gameState.period = data.period;
+      if (data.possession === "home" || data.possession === "away") gameState.possession = data.possession;
+      if (data.gameClock) Object.assign(gameState.gameClock, data.gameClock);
+      if (data.shotClock) Object.assign(gameState.shotClock, data.shotClock);
+      if (typeof data.sirenTrigger === "number" && data.sirenTrigger > gameState.sirenTrigger) {
+        gameState.sirenTrigger = data.sirenTrigger;
+        if (fromRemote) playSiren(1200);
       }
-    };
+      if (typeof data.lastUpdated === "number") gameState.lastUpdated = data.lastUpdated;
+      saveLocal();
+      renderAll();
+    } finally {
+      applyingRemote = false;
+    }
+  }
 
-    // Aggiorna la grafica sia per Spettatore che per mini-lampadina Operatore
-    function renderBulbUI(isOn) {
-      currentBulbState = Boolean(isOn);
+  function pushRemoteState(){
+    if (applyingRemote || !isOperatorAuthed) return;
+    set(dbRef, JSON.parse(JSON.stringify(gameState))).catch((err) => {
+      console.error("Errore scrittura Realtime Database:", err);
+      setSyncPill("Errore scrittura DB (controlla regole)", "warn");
+    });
+  }
 
-      if (currentBulbState) {
-        spectatorBulb.classList.add("on");
-        spectatorStatus.textContent = "ACCESA";
-        spectatorStatus.style.color = "#facc15";
+  function afterMutate(){
+    gameState.lastUpdated = Date.now();
+    saveLocal();
+    renderAll();
+    pushRemoteState();
+  }
 
-        operatorBulbMini.classList.add("on");
-        operatorRefText.textContent = "ACCESA";
-        operatorRefText.style.color = "#facc15";
+  /* =====================================================================
+     3. AUDIO (SIRENA)
+  ===================================================================== */
+  let audioCtx = null;
+  function getAudioCtx(){
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }
 
-        toggleBulbBtn.textContent = "SPEGNI LAMPADINA";
-        toggleBulbBtn.className = "btn btn-toggle-off";
-      } else {
-        spectatorBulb.classList.remove("on");
-        spectatorStatus.textContent = "SPENTA";
-        spectatorStatus.style.color = "#94a3b8";
+  function playSiren(durationMs = 1200){
+    try {
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.45, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + durationMs / 1000 + 0.05);
+    } catch(e){}
+  }
 
-        operatorBulbMini.classList.remove("on");
-        operatorRefText.textContent = "SPENTA";
-        operatorRefText.style.color = "#94a3b8";
+  function playShortBeep(){
+    try {
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(1200, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.3, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } catch(e){}
+  }
 
-        toggleBulbBtn.textContent = "ACCENDI LAMPADINA";
-        toggleBulbBtn.className = "btn btn-toggle-on";
-      }
+  /* =====================================================================
+     4. MUTAZIONI STATO
+  ===================================================================== */
+  function mutateScore(side, delta){
+    if (!isOperatorAuthed) return;
+    const t = gameState.teams[side];
+    t.score = Math.max(0, t.score + delta);
+    afterMutate();
+  }
+
+  function mutateTeamName(side, name){
+    if (!isOperatorAuthed) return;
+    const fallback = side === "home" ? "CASA" : "OSPITI";
+    gameState.teams[side].name = (name || "").trim().toUpperCase().slice(0, 14) || fallback;
+    afterMutate();
+  }
+
+  function mutateFoul(side, delta){
+    if (!isOperatorAuthed) return;
+    const t = gameState.teams[side];
+    t.fouls = Math.min(9, Math.max(0, t.fouls + delta));
+    afterMutate();
+  }
+
+  function mutateResetFoulsForQuarter(){
+    if (!isOperatorAuthed) return;
+    gameState.teams.home.fouls = 0;
+    gameState.teams.away.fouls = 0;
+    afterMutate();
+  }
+
+  function mutateTimeout(side, action){
+    if (!isOperatorAuthed) return;
+    const t = gameState.teams[side];
+    if (action === "use" && t.timeoutsLeft > 0) t.timeoutsLeft--;
+    if (action === "reset") t.timeoutsLeft = t.timeoutsTotal;
+    afterMutate();
+  }
+
+  function mutatePeriod(delta){
+    if (!isOperatorAuthed) return;
+    const order = [1, 2, 3, 4, "OT"];
+    let idx = order.indexOf(gameState.period);
+    if (idx === -1) idx = 3;
+    idx = Math.min(order.length - 1, Math.max(0, idx + delta));
+    gameState.period = order[idx];
+    afterMutate();
+  }
+
+  function mutatePossession(){
+    if (!isOperatorAuthed) return;
+    gameState.possession = gameState.possession === "home" ? "away" : "home";
+    afterMutate();
+  }
+
+  function mutateGameClockRunning(running){
+    if (!isOperatorAuthed) return;
+    gameState.gameClock.running = running;
+    afterMutate();
+  }
+
+  function mutateGameClockReset(){
+    if (!isOperatorAuthed) return;
+    gameState.gameClock.ms = gameState.gameClock.periodLengthMs || 10 * 60 * 1000;
+    gameState.gameClock.running = false;
+    afterMutate();
+  }
+
+  function mutateGameClockSetManual(min, sec){
+    if (!isOperatorAuthed) return;
+    const ms = (Math.max(0, min) * 60 + Math.max(0, Math.min(59, sec))) * 1000;
+    gameState.gameClock.ms = ms;
+    if (ms > 0) gameState.gameClock.periodLengthMs = ms;
+    gameState.gameClock.running = false;
+    afterMutate();
+  }
+
+  function mutateShotClockRunning(running){
+    if (!isOperatorAuthed || !gameState.shotClock.enabled) return;
+    gameState.shotClock.running = running;
+    afterMutate();
+  }
+
+  function mutateShotClockReset(seconds){
+    if (!isOperatorAuthed) return;
+    gameState.shotClock.ms = seconds * 1000;
+    afterMutate();
+  }
+
+  function mutateShotClockToggleEnabled(){
+    if (!isOperatorAuthed) return;
+    gameState.shotClock.enabled = !gameState.shotClock.enabled;
+    if (!gameState.shotClock.enabled) gameState.shotClock.running = false;
+    afterMutate();
+  }
+
+  function triggerManualSiren(){
+    if (!isOperatorAuthed) return;
+    playSiren(1200);
+    gameState.sirenTrigger = Date.now();
+    afterMutate();
+  }
+
+  function mutateResetGame(){
+    if (!isOperatorAuthed) return;
+    const homeName = gameState.teams.home.name;
+    const awayName = gameState.teams.away.name;
+    gameState.teams.home = { name: homeName, score: 0, fouls: 0, timeoutsTotal: 2, timeoutsLeft: 2 };
+    gameState.teams.away = { name: awayName, score: 0, fouls: 0, timeoutsTotal: 2, timeoutsLeft: 2 };
+    gameState.period = 1;
+    gameState.possession = "home";
+    gameState.gameClock = { ms: 10 * 60 * 1000, running: false, periodLengthMs: 10 * 60 * 1000 };
+    gameState.shotClock = { ms: 24000, running: false, enabled: true };
+    afterMutate();
+  }
+
+  /* =====================================================================
+     5. RENDER
+  ===================================================================== */
+  function fmtClock(ms){
+    const totalSec = Math.ceil(ms / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function fmtClockTenths(ms){
+    const s = Math.floor(ms / 100) / 10;
+    return s.toFixed(1);
+  }
+
+  function renderFoulDots(containerId, fouls){
+    const el = document.getElementById(containerId);
+    el.innerHTML = "";
+    for (let i = 0; i < 5; i++) {
+      const d = document.createElement("div");
+      d.className = "foul-dot" + (i < fouls ? " lit" : "");
+      el.appendChild(d);
+    }
+  }
+
+  function renderTODots(containerId, left, total){
+    const el = document.getElementById(containerId);
+    el.innerHTML = "";
+    for (let i = 0; i < total; i++) {
+      const d = document.createElement("div");
+      d.className = "to-dot" + (i < left ? " avail" : "");
+      el.appendChild(d);
+    }
+  }
+
+  function renderBoard(){
+    const h = gameState.teams.home;
+    const a = gameState.teams.away;
+    document.getElementById("homeNameBoard").textContent = h.name;
+    document.getElementById("awayNameBoard").textContent = a.name;
+    document.getElementById("homeScoreBoard").textContent = h.score;
+    document.getElementById("awayScoreBoard").textContent = a.score;
+    document.getElementById("periodVal").textContent = gameState.period;
+
+    renderFoulDots("homeFoulsBoard", h.fouls);
+    renderFoulDots("awayFoulsBoard", a.fouls);
+    document.getElementById("homeBonus").classList.toggle("show", h.fouls >= 4);
+    document.getElementById("awayBonus").classList.toggle("show", a.fouls >= 4);
+
+    renderTODots("homeTOBoard", h.timeoutsLeft, h.timeoutsTotal);
+    renderTODots("awayTOBoard", a.timeoutsLeft, a.timeoutsTotal);
+
+    document.getElementById("possIndL").style.opacity = gameState.possession === "home" ? "1" : ".2";
+    document.getElementById("possIndR").style.opacity = gameState.possession === "away" ? "1" : ".2";
+
+    const gc = gameState.gameClock;
+    const gcEl = document.getElementById("gameClockBoard");
+    if (gc.ms <= 60000) {
+      gcEl.innerHTML = fmtClockTenths(gc.ms).replace(".", '<span class="tenths">.') + "</span>";
+    } else {
+      gcEl.textContent = fmtClock(gc.ms);
+    }
+    gcEl.classList.toggle("danger", gc.ms <= 10000 && gc.ms > 0);
+
+    const sc = gameState.shotClock;
+    const scEl = document.getElementById("shotClockBoard");
+    scEl.classList.toggle("off", !sc.enabled);
+    scEl.textContent = Math.ceil(sc.ms / 1000);
+    scEl.classList.remove("warn", "crit");
+    if (sc.enabled) {
+      if (sc.ms <= 5000) scEl.classList.add("crit");
+      else if (sc.ms <= 10000) scEl.classList.add("warn");
     }
 
-    // Ascolto in tempo reale sul Realtime Database
-    onValue(
-      bulbRef,
-      (snapshot) => {
-        const val = snapshot.val();
-        renderBulbUI(val === true);
-        connStatus.textContent = "Sincronizzato in tempo reale";
-      },
-      (error) => {
-        console.error("Errore lettura database:", error);
-        connStatus.textContent = "Errore connessione database: controlla le regole.";
-      }
-    );
+    document.getElementById("statusLine").textContent =
+      (gc.running ? "IN GIOCO" : "FERMO") + (sc.enabled && sc.running ? " · 24s ATTIVI" : "");
+  }
 
-    // Monitora lo stato di autenticazione dell'operatore
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      if (requestedView === "operator") {
-        goToView("operator");
+  function renderOperator(){
+    const h = gameState.teams.home;
+    const a = gameState.teams.away;
+    document.getElementById("homeScoreOp").textContent = h.score;
+    document.getElementById("awayScoreOp").textContent = a.score;
+
+    if (document.activeElement !== document.getElementById("homeNameInput")) {
+      document.getElementById("homeNameInput").value = h.name;
+    }
+    if (document.activeElement !== document.getElementById("awayNameInput")) {
+      document.getElementById("awayNameInput").value = a.name;
+    }
+
+    document.getElementById("gameClockOp").textContent = fmtClock(gameState.gameClock.ms);
+    const gBtn = document.getElementById("gameStartStop");
+    gBtn.textContent = gameState.gameClock.running ? "STOP" : "START";
+    gBtn.classList.toggle("bad", gameState.gameClock.running);
+    gBtn.classList.toggle("primary", !gameState.gameClock.running);
+
+    document.getElementById("shotClockOp").textContent = Math.ceil(gameState.shotClock.ms / 1000);
+    const sBtn = document.getElementById("shotStartStop");
+    sBtn.textContent = gameState.shotClock.running ? "STOP" : "START";
+    sBtn.classList.toggle("bad", gameState.shotClock.running);
+    sBtn.classList.toggle("primary", !gameState.shotClock.running);
+    sBtn.disabled = !gameState.shotClock.enabled;
+    document.getElementById("shotToggleOff").textContent =
+      gameState.shotClock.enabled ? "Spegni 24s" : "Mostra 24s (spento)";
+
+    document.getElementById("periodOp").textContent = gameState.period;
+    document.getElementById("homeFoulOp").textContent = h.fouls;
+    document.getElementById("awayFoulOp").textContent = a.fouls;
+
+    document.getElementById("homeToHint").textContent = `Disponibili: ${h.timeoutsLeft} / ${h.timeoutsTotal}`;
+    document.getElementById("awayToHint").textContent = `Disponibili: ${a.timeoutsLeft} / ${a.timeoutsTotal}`;
+
+    document.getElementById("possToggle").textContent =
+      "Possesso: " + (gameState.possession === "home" ? `${h.name} →` : `← ${a.name}`);
+  }
+
+  function renderAll(){
+    renderBoard();
+    renderOperator();
+  }
+
+  /* =====================================================================
+     6. LOOP OROLOGI LOCALE
+  ===================================================================== */
+  let lastTick = performance.now();
+  function tickLoop(now){
+    const delta = now - lastTick;
+    lastTick = now;
+    if (delta > 0 && delta < 1000) {
+      let changed = false;
+
+      if (gameState.gameClock.running) {
+        const before = gameState.gameClock.ms;
+        gameState.gameClock.ms = Math.max(0, gameState.gameClock.ms - delta);
+        changed = true;
+        if (before > 0 && gameState.gameClock.ms === 0) {
+          gameState.gameClock.running = false;
+          if (isOperatorAuthed) {
+            playSiren(1500);
+            gameState.sirenTrigger = Date.now();
+            pushRemoteState();
+          }
+        }
       }
+
+      if (gameState.shotClock.running && gameState.shotClock.enabled) {
+        const before = gameState.shotClock.ms;
+        gameState.shotClock.ms = Math.max(0, gameState.shotClock.ms - delta);
+        changed = true;
+        if (before > 0 && gameState.shotClock.ms === 0) {
+          gameState.shotClock.running = false;
+          if (isOperatorAuthed) {
+            playShortBeep();
+            pushRemoteState();
+          }
+        }
+      }
+
+      if (changed) {
+        saveLocal();
+        renderBoard();
+        renderOperator();
+      }
+    }
+    requestAnimationFrame(tickLoop);
+  }
+  requestAnimationFrame(tickLoop);
+
+  /* =====================================================================
+     7. VISTE, AUTH OPERATORE E LISTENER FIREBASE
+  ===================================================================== */
+  function setView(view){
+    document.body.classList.toggle("view-spettatore", view === "spettatore");
+    document.body.classList.toggle("view-operatore", view === "operatore");
+    document.getElementById("tabSpettatore").classList.toggle("active", view === "spettatore");
+    document.getElementById("tabOperatore").classList.toggle("active", view === "operatore");
+    try { localStorage.setItem("basket_scoreboard_view", view); } catch(e){}
+  }
+
+  document.getElementById("tabSpettatore").addEventListener("click", () => setView("spettatore"));
+  document.getElementById("tabOperatore").addEventListener("click", () => setView("operatore"));
+
+  document.getElementById("hideBarBtn").addEventListener("click", () => {
+    document.body.classList.add("bar-hidden");
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(()=>{});
+  });
+  document.getElementById("showBarBtn").addEventListener("click", () => {
+    document.body.classList.remove("bar-hidden");
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+  });
+
+  function updateAuthUI(user){
+    const authPanel = document.getElementById("authPanel");
+    const operatorPanel = document.getElementById("operatorPanel");
+    const userLabel = document.getElementById("opUserLabel");
+    const msg = document.getElementById("authMsg");
+
+    if (user) {
+      isOperatorAuthed = true;
+      authPanel.classList.add("hidden");
+      operatorPanel.classList.remove("hidden");
+      userLabel.textContent = `Operatore: ${user.email}`;
+      msg.textContent = "";
+    } else {
+      isOperatorAuthed = false;
+      authPanel.classList.remove("hidden");
+      operatorPanel.classList.add("hidden");
+      userLabel.textContent = "";
+    }
+  }
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    const pass = document.getElementById("opPassword").value;
+    const msg = document.getElementById("authMsg");
+    msg.textContent = "Accesso in corso...";
+    try {
+      await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, pass);
+    } catch (err) {
+      msg.textContent = "Password errata o account non configurato.";
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    await signOut(auth).catch(()=>{});
+  });
+
+  onAuthStateChanged(auth, (user) => {
+    updateAuthUI(user);
+  });
+
+  onValue(dbRef, (snapshot) => {
+    setSyncPill("Sincronizzato Firebase", "ok");
+    if (snapshot.exists()) {
+      applySnapshotData(snapshot.val(), true);
+    }
+  }, (err) => {
+    console.error("Errore lettura Realtime Database:", err);
+    setSyncPill("Errore lettura DB (controlla regole)", "warn");
+  });
+
+  /* =====================================================================
+     8. EVENTI OPERATORE E TASTI RAPIDI
+  ===================================================================== */
+  document.querySelectorAll("[data-score]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [side, delta] = btn.dataset.score.split(":");
+      mutateScore(side, parseInt(delta, 10));
     });
+  });
 
-    // Gestione Login con sola password
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
+  document.querySelectorAll("[data-foul]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [side, delta] = btn.dataset.foul.split(":");
+      mutateFoul(side, parseInt(delta, 10));
+    });
+  });
+
+  document.querySelectorAll("[data-to]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [side, action] = btn.dataset.to.split(":");
+      mutateTimeout(side, action);
+    });
+  });
+
+  document.getElementById("homeNameInput").addEventListener("input", (e) => mutateTeamName("home", e.target.value));
+  document.getElementById("awayNameInput").addEventListener("input", (e) => mutateTeamName("away", e.target.value));
+
+  document.getElementById("gameStartStop").addEventListener("click", () => mutateGameClockRunning(!gameState.gameClock.running));
+  document.getElementById("gameReset").addEventListener("click", () => mutateGameClockReset());
+  document.getElementById("manSet").addEventListener("click", () => {
+    const min = parseInt(document.getElementById("manMin").value, 10) || 0;
+    const sec = parseInt(document.getElementById("manSec").value, 10) || 0;
+    mutateGameClockSetManual(min, sec);
+  });
+
+  document.getElementById("shotStartStop").addEventListener("click", () => mutateShotClockRunning(!gameState.shotClock.running));
+  document.getElementById("shotReset24").addEventListener("click", () => mutateShotClockReset(24));
+  document.getElementById("shotReset14").addEventListener("click", () => mutateShotClockReset(14));
+  document.getElementById("shotToggleOff").addEventListener("click", () => mutateShotClockToggleEnabled());
+
+  document.getElementById("periodPlus").addEventListener("click", () => mutatePeriod(1));
+  document.getElementById("periodMinus").addEventListener("click", () => mutatePeriod(-1));
+  document.getElementById("resetFoulsQuarter").addEventListener("click", () => mutateResetFoulsForQuarter());
+
+  document.getElementById("possToggle").addEventListener("click", () => mutatePossession());
+  document.getElementById("sirenBtn").addEventListener("click", () => triggerManualSiren());
+
+  let resetArmed = false, resetArmTimer = null;
+  function confirmDoubleClick(){
+    const btn = document.getElementById("resetGameBtn");
+    if (!resetArmed) {
+      resetArmed = true;
+      btn.textContent = "Conferma: premi di nuovo";
+      clearTimeout(resetArmTimer);
+      resetArmTimer = setTimeout(() => {
+        resetArmed = false;
+        btn.textContent = "RESET TOTALE PARTITA";
+      }, 3000);
+      return false;
+    }
+    resetArmed = false;
+    clearTimeout(resetArmTimer);
+    btn.textContent = "RESET TOTALE PARTITA";
+    return true;
+  }
+
+  document.getElementById("resetGameBtn").addEventListener("click", () => {
+    if (confirmDoubleClick()) mutateResetGame();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!isOperatorAuthed) return;
+    if (e.target.tagName === "INPUT") return;
+    if (e.code === "Space") {
       e.preventDefault();
-      const password = document.getElementById("operator-password").value;
-      const errorBox = document.getElementById("login-error");
-      const submitBtn = document.getElementById("login-submit-btn");
+      mutateGameClockRunning(!gameState.gameClock.running);
+    } else if (e.key === "s" || e.key === "S") {
+      mutateShotClockRunning(!gameState.shotClock.running);
+    } else if (e.key === "ArrowRight") {
+      mutatePeriod(1);
+    } else if (e.key === "ArrowLeft") {
+      mutatePeriod(-1);
+    }
+  });
 
-      errorBox.textContent = "";
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Verifica in corso...";
-
-      try {
-        await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, password);
-        goToView("operator");
-      } catch (err) {
-        console.error("Errore login:", err.code);
-        errorBox.textContent = "Password errata o account non configurato.";
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Accedi";
-      }
-    });
-
-    // Cambio stato lampadina (solo Operatore autenticato)
-    window.toggleBulb = async function () {
-      if (!currentUser) {
-        alert("Sessione scaduta. Effettua di nuovo l'accesso.");
-        goToView("operator");
-        return;
-      }
-
-      try {
-        await set(bulbRef, !currentBulbState);
-      } catch (err) {
-        console.error("Errore scrittura database:", err);
-        alert("Permesso negato: verifica le regole di sicurezza del Realtime Database.");
-      }
-    };
-
-    // Logout Operatore
-    window.logoutOperator = async function () {
-      await signOut(auth);
-      goToView("home");
-    };
-  </script>
+  /* =====================================================================
+     9. AVVIO
+  ===================================================================== */
+  loadLocal();
+  let initialView = "spettatore";
+  try { initialView = localStorage.getItem("basket_scoreboard_view") || "spettatore"; } catch(e){}
+  setView(initialView);
+  renderAll();
+</script>
 </body>
 </html>
