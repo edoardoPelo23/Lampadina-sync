@@ -3,10 +3,486 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lampadina Sync</title>
+  <title>Lampadina Sync - Operatore & Spettatore</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --bulb-off: #334155;
+      --bulb-on: #facc15;
+      --bulb-glow: rgba(250, 204, 21, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 32px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Bottoni */
+    .btn {
+      width: 100%;
+      padding: 16px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.2s ease;
+      margin-bottom: 14px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: #334155;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background-color: #475569;
+    }
+
+    .btn-toggle-on {
+      background-color: #eab308;
+      color: #0f172a;
+      font-size: 1.2rem;
+      padding: 20px;
+    }
+
+    .btn-toggle-off {
+      background-color: #475569;
+      color: #f8fafc;
+      font-size: 1.2rem;
+      padding: 20px;
+    }
+
+    .btn-back {
+      background: transparent;
+      border: 1px solid #475569;
+      color: var(--text-muted);
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      margin-top: 16px;
+      margin-bottom: 0;
+    }
+
+    /* Form Login */
+    input[type="password"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: white;
+      font-size: 1rem;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    input[type="password"]:focus {
+      border-color: var(--accent);
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+      min-height: 20px;
+    }
+
+    /* Lampadina Spettatore (Grande) */
+    .bulb-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 24px 0;
+    }
+
+    .bulb-large {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background-color: var(--bulb-off);
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border: 4px solid #475569;
+    }
+
+    .bulb-large.on {
+      background-color: var(--bulb-on);
+      border-color: #fef08a;
+      box-shadow: 0 0 60px 20px var(--bulb-glow);
+    }
+
+    .bulb-base {
+      width: 64px;
+      height: 28px;
+      background: #64748b;
+      border-radius: 0 0 12px 12px;
+      margin-top: -6px;
+    }
+
+    .status-label {
+      margin-top: 20px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    /* Mini Lampadina Operatore (Riferimento) */
+    .ref-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ref-info {
+      text-align: left;
+    }
+
+    .ref-info span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .ref-info strong {
+      font-size: 1.1rem;
+    }
+
+    .bulb-mini {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--bulb-off);
+      border: 2px solid #475569;
+      transition: all 0.25s ease;
+    }
+
+    .bulb-mini.on {
+      background-color: var(--bulb-on);
+      border-color: #fef08a;
+      box-shadow: 0 0 22px 6px var(--bulb-glow);
+    }
+
+    .conn-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 12px;
+    }
+  </style>
 </head>
 <body>
-  <h1>Sito online su GitHub Pages</h1>
-  <p>Pronto per collegare Operatore, Spettatore e Firebase.</p>
+
+  <div class="container">
+    <!-- 1. SCHERMATA INIZIALE -->
+    <section id="view-home">
+      <h1>Lampadina Sync</h1>
+      <p class="subtitle">Scegli come vuoi entrare nel sistema</p>
+
+      <button class="btn btn-primary" onclick="goToView('spectator')">
+        Entra come Spettatore
+      </button>
+      <button class="btn btn-secondary" onclick="goToView('operator')">
+        Entra come Operatore
+      </button>
+    </section>
+
+    <!-- 2. SCHERMATA SPETTATORE -->
+    <section id="view-spectator" class="hidden">
+      <h1>Vista Spettatore</h1>
+      <p class="subtitle">Aggiornamento automatico in tempo reale</p>
+
+      <div class="bulb-wrapper">
+        <div id="spectator-bulb" class="bulb-large"></div>
+        <div class="bulb-base"></div>
+        <div id="spectator-status" class="status-label">CARICAMENTO...</div>
+      </div>
+
+      <button class="btn btn-back" onclick="goToView('home')">Torna alla scelta</button>
+    </section>
+
+    <!-- 3. LOGIN OPERATORE -->
+    <section id="view-login" class="hidden">
+      <h1>Accesso Operatore</h1>
+      <p class="subtitle">Inserisci la password per controllare la lampadina</p>
+
+      <form id="login-form">
+        <input
+          type="password"
+          id="operator-password"
+          placeholder="Password operatore"
+          value="123456"
+          required
+          autocomplete="current-password"
+        />
+        <div id="login-error" class="error-msg"></div>
+        <button type="submit" class="btn btn-primary" id="login-submit-btn">
+          Accedi
+        </button>
+      </form>
+
+      <button class="btn btn-back" onclick="goToView('home')">Annulla</button>
+    </section>
+
+    <!-- 4. CONSOLE OPERATORE -->
+    <section id="view-operator" class="hidden">
+      <h1>Console Operatore</h1>
+      <p class="subtitle">Controllo remoto sincronizzato</p>
+
+      <!-- Mini lampadina di riferimento -->
+      <div class="ref-box">
+        <div class="ref-info">
+          <span>Riferimento pubblico</span>
+          <strong id="operator-ref-text">SPENTA</strong>
+        </div>
+        <div id="operator-bulb-mini" class="bulb-mini"></div>
+      </div>
+
+      <!-- Bottone principale -->
+      <button id="toggle-bulb-btn" class="btn btn-toggle-on" onclick="toggleBulb()">
+        ACCENDI LAMPADINA
+      </button>
+
+      <button class="btn btn-back" onclick="logoutOperator()">Esci e torna alla Home</button>
+    </section>
+
+    <div id="firebase-conn" class="conn-status">Connessione al database...</div>
+  </div>
+
+  <!-- Firebase SDK Modulare (v11) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      onValue,
+      set
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+    // Email dell'utente operatore su Firebase Authentication
+    const OPERATOR_EMAIL = "sitoattivato@operatore.com";
+
+    // Configurazione del tuo progetto Firebase "lampadina-sync"
+    const firebaseConfig = {
+      apiKey: "AIzaSyB8HvLi3alJed2ztrqfRBEDerW97NZF510",
+      authDomain: "lampadina-sync.firebaseapp.com",
+      databaseURL: "https://lampadina-sync-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lampadina-sync",
+      storageBucket: "lampadina-sync.firebasestorage.app",
+      messagingSenderId: "588386658522",
+      appId: "1:588386658522:web:56f416aee0bf329cfb1de3"
+    };
+
+    // Inizializzazione Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // Riferimento al nodo del database per la lampadina
+    const bulbRef = ref(db, "lampadina/accesa");
+
+    // Stato locale
+    let currentBulbState = false;
+    let currentUser = null;
+    let requestedView = "home";
+
+    // Elementi DOM
+    const views = {
+      home: document.getElementById("view-home"),
+      spectator: document.getElementById("view-spectator"),
+      login: document.getElementById("view-login"),
+      operator: document.getElementById("view-operator")
+    };
+
+    const spectatorBulb = document.getElementById("spectator-bulb");
+    const spectatorStatus = document.getElementById("spectator-status");
+    const operatorBulbMini = document.getElementById("operator-bulb-mini");
+    const operatorRefText = document.getElementById("operator-ref-text");
+    const toggleBulbBtn = document.getElementById("toggle-bulb-btn");
+    const connStatus = document.getElementById("firebase-conn");
+
+    // Funzione di navigazione tra le schermate
+    window.goToView = function (viewName) {
+      requestedView = viewName;
+      Object.values(views).forEach((el) => el.classList.add("hidden"));
+
+      if (viewName === "operator") {
+        if (currentUser) {
+          views.operator.classList.remove("hidden");
+        } else {
+          document.getElementById("login-error").textContent = "";
+          views.login.classList.remove("hidden");
+        }
+      } else {
+        views[viewName].classList.remove("hidden");
+      }
+    };
+
+    // Aggiorna la grafica sia per Spettatore che per mini-lampadina Operatore
+    function renderBulbUI(isOn) {
+      currentBulbState = Boolean(isOn);
+
+      if (currentBulbState) {
+        spectatorBulb.classList.add("on");
+        spectatorStatus.textContent = "ACCESA";
+        spectatorStatus.style.color = "#facc15";
+
+        operatorBulbMini.classList.add("on");
+        operatorRefText.textContent = "ACCESA";
+        operatorRefText.style.color = "#facc15";
+
+        toggleBulbBtn.textContent = "SPEGNI LAMPADINA";
+        toggleBulbBtn.className = "btn btn-toggle-off";
+      } else {
+        spectatorBulb.classList.remove("on");
+        spectatorStatus.textContent = "SPENTA";
+        spectatorStatus.style.color = "#94a3b8";
+
+        operatorBulbMini.classList.remove("on");
+        operatorRefText.textContent = "SPENTA";
+        operatorRefText.style.color = "#94a3b8";
+
+        toggleBulbBtn.textContent = "ACCENDI LAMPADINA";
+        toggleBulbBtn.className = "btn btn-toggle-on";
+      }
+    }
+
+    // Ascolto in tempo reale sul Realtime Database
+    onValue(
+      bulbRef,
+      (snapshot) => {
+        const val = snapshot.val();
+        renderBulbUI(val === true);
+        connStatus.textContent = "Sincronizzato in tempo reale";
+      },
+      (error) => {
+        console.error("Errore lettura database:", error);
+        connStatus.textContent = "Errore connessione database: controlla le regole.";
+      }
+    );
+
+    // Monitora lo stato di autenticazione dell'operatore
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      if (requestedView === "operator") {
+        goToView("operator");
+      }
+    });
+
+    // Gestione Login con sola password
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = document.getElementById("operator-password").value;
+      const errorBox = document.getElementById("login-error");
+      const submitBtn = document.getElementById("login-submit-btn");
+
+      errorBox.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Verifica in corso...";
+
+      try {
+        await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, password);
+        goToView("operator");
+      } catch (err) {
+        console.error("Errore login:", err.code);
+        errorBox.textContent = "Password errata o account non configurato.";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Accedi";
+      }
+    });
+
+    // Cambio stato lampadina (solo Operatore autenticato)
+    window.toggleBulb = async function () {
+      if (!currentUser) {
+        alert("Sessione scaduta. Effettua di nuovo l'accesso.");
+        goToView("operator");
+        return;
+      }
+
+      try {
+        await set(bulbRef, !currentBulbState);
+      } catch (err) {
+        console.error("Errore scrittura database:", err);
+        alert("Permesso negato: verifica le regole di sicurezza del Realtime Database.");
+      }
+    };
+
+    // Logout Operatore
+    window.logoutOperator = async function () {
+      await signOut(auth);
+      goToView("home");
+    };
+  </script>
 </body>
 </html>
