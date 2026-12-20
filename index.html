@@ -623,10 +623,19 @@
   let blockedUnsub = null;
   let opConfigUnsub = null;
   let opBlockedUnsub = null;
+  let opSessionUnsub = null;
   let currentEventConfig = { sport: "basket", qrToken: "INIT-BASKET", updatedAt: 0 };
 
-  function normalizeBlockKey(raw){
-    return (raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_").slice(0, 40);
+  function normalizeKey(raw){
+    return (raw || "")
+      .trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Z0-9_-]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "")
+      .slice(0, 40);
   }
 
   /* =====================================================================
@@ -1077,14 +1086,17 @@
   function stopOperatorWatchers(){
     if (typeof opConfigUnsub === "function") { opConfigUnsub(); opConfigUnsub = null; }
     if (typeof opBlockedUnsub === "function") { opBlockedUnsub(); opBlockedUnsub = null; }
+    if (typeof opSessionUnsub === "function") { opSessionUnsub(); opSessionUnsub = null; }
   }
 
   async function forceOperatorLogout(reasonText){
-    if (forcingLogout || !isOperatorAuthed) return;
+    if (forcingLogout) return;
     forcingLogout = true;
     try {
       await doLogout();
       setView("operatore");
+      document.getElementById("authPanel").classList.remove("hidden");
+      document.getElementById("operatorPanel").classList.add("hidden");
       document.getElementById("authMsg").textContent = reasonText;
     } finally {
       forcingLogout = false;
@@ -1093,28 +1105,47 @@
 
   function startOperatorWatchers(){
     stopOperatorWatchers();
+    const sid = currentSessionId || sessionStorage.getItem("op_session_id") || "";
     const tokenUsed = (sessionStorage.getItem("op_token_used") || "").trim();
     const nameUsed = (sessionStorage.getItem("op_display_name") || "").trim();
-    const normName = normalizeBlockKey(nameUsed);
-    const normToken = normalizeBlockKey(tokenUsed);
+    const normName = normalizeKey(nameUsed);
+    const normToken = normalizeKey(tokenUsed);
+
+    const labelEl = document.getElementById("opUserLabel");
+    if (labelEl) labelEl.textContent = nameUsed ? `Operatore: ${nameUsed}` : "Operatore";
 
     opConfigUnsub = onValue(eventConfigRef, (snap) => {
       if (!isOperatorAuthed || !snap.exists()) return;
       const remoteToken = (snap.val()?.qrToken || "").trim();
       if (tokenUsed && remoteToken && remoteToken !== tokenUsed) {
-        forceOperatorLogout("Chiave di accesso modificata: effettua nuovamente il login.");
+        forceOperatorLogout("Chiave di accesso modificata dall'amministratore.");
       }
     });
 
     opBlockedUnsub = onValue(blockedRef, (snap) => {
       if (!isOperatorAuthed || !snap.exists()) return;
       const blockedData = snap.val() || {};
-      const byName = normName && blockedData[normName]?.blocked;
-      const byToken = normToken && blockedData[normToken]?.blocked;
-      if (byName || byToken) {
+      const isBlocked = Object.entries(blockedData).some(([k, v]) => {
+        if (!v?.blocked) return false;
+        const nk = normalizeKey(k);
+        return (normName && nk === normName) || (normToken && nk === normToken);
+      });
+      if (isBlocked) {
         forceOperatorLogout("Il tuo accesso è stato bloccato dall'amministratore.");
       }
     });
+
+    if (sid) {
+      opSessionUnsub = onValue(ref(db, `${SESSIONS_PATH}/${sid}`), (snap) => {
+        if (!isOperatorAuthed) return;
+        if (!snap.exists()) {
+          forceOperatorLogout("Sessione chiusa dall'amministratore.");
+        } else {
+          const remoteName = snap.val()?.name;
+          if (remoteName && labelEl) labelEl.textContent = `Operatore: ${remoteName}`;
+        }
+      });
+    }
   }
 
   function renderSessions(val){
@@ -1139,7 +1170,7 @@
       blockBtn.style.fontSize = "12px";
       blockBtn.textContent = "Blocca";
       blockBtn.addEventListener("click", async () => {
-        const key = normalizeBlockKey(name);
+        const key = normalizeKey(name);
         if (!key) return;
         await set(ref(db, `${BLOCKED_PATH}/${key}`), {
           blocked: true,
@@ -1270,27 +1301,31 @@
         return;
       }
 
+      const sid = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
+      currentSessionId = sid;
+      sessionStorage.setItem("op_display_name", nameRaw);
+      sessionStorage.setItem("op_token_used", tokenRaw);
+      sessionStorage.setItem("op_session_id", sid);
+
       await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, OPERATOR_TECH_PASS);
 
-      const normName = normalizeBlockKey(nameRaw);
-      const normToken = normalizeBlockKey(tokenRaw);
-      const [bName, bToken] = await Promise.all([
-        get(ref(db, `${BLOCKED_PATH}/${normName}`)),
-        get(ref(db, `${BLOCKED_PATH}/${normToken}`))
-      ]);
+      const normName = normalizeKey(nameRaw);
+      const normToken = normalizeKey(tokenRaw);
+      const blockedSnap = await get(blockedRef);
+      const blockedData = blockedSnap.exists() ? (blockedSnap.val() || {}) : {};
+      const isBlocked = Object.entries(blockedData).some(([k, v]) => {
+        if (!v?.blocked) return false;
+        const nk = normalizeKey(k);
+        return (normName && nk === normName) || (normToken && nk === normToken);
+      });
 
-      if ((bName.exists() && bName.val()?.blocked) || (bToken.exists() && bToken.val()?.blocked)) {
-        await signOut(auth).catch(()=>{});
+      if (isBlocked) {
+        await doLogout();
         msg.textContent = "Accesso bloccato dall'amministratore.";
         return;
       }
 
-      currentSessionId = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
-      sessionStorage.setItem("op_display_name", nameRaw);
-      sessionStorage.setItem("op_token_used", tokenRaw);
-      sessionStorage.setItem("op_session_id", currentSessionId);
-
-      const sRef = ref(db, `${SESSIONS_PATH}/${currentSessionId}`);
+      const sRef = ref(db, `${SESSIONS_PATH}/${sid}`);
       await set(sRef, {
         name: nameRaw,
         code: tokenRaw,
@@ -1301,9 +1336,11 @@
       });
       onDisconnect(sRef).remove().catch(()=>{});
 
+      document.getElementById("opUserLabel").textContent = `Operatore: ${nameRaw}`;
       document.getElementById("opPassword").value = "";
       document.getElementById("opName").value = "";
       msg.textContent = "";
+      startOperatorWatchers();
     } catch (err) {
       console.error("Errore login operatore:", err);
       msg.textContent = "Errore di accesso o permessi database.";
@@ -1368,7 +1405,7 @@
   ===================================================================== */
   document.getElementById("addBlockBtn").addEventListener("click", async () => {
     if (!isAdminAuthed) return;
-    const key = normalizeBlockKey(document.getElementById("blockKeyInput").value);
+    const key = normalizeKey(document.getElementById("blockKeyInput").value);
     const reason = document.getElementById("blockReasonInput").value.trim().slice(0, 100);
     const msg = document.getElementById("adminBlockMsg");
     if (!key) {
