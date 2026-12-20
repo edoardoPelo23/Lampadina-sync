@@ -178,8 +178,15 @@
   .admin-msg{font-size:12px; color:#6ce5a3; min-height:18px;}
 
   .op-top-bar{
-    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    display:flex; justify-content:flex-end; align-items:center; gap:10px;
     margin-bottom:12px; flex-wrap:wrap; font-size:13px; color:var(--fg-dim);
+  }
+  .op-right-actions{
+    display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;
+  }
+  .op-badge{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--fg);
+    padding:6px 12px; border-radius:999px; font-weight:600; font-size:13px;
   }
 
   .op-grid, .admin-grid{
@@ -357,8 +364,10 @@
 
   <div id="operatorPanel" class="hidden">
     <div class="op-top-bar">
-      <span id="opUserLabel">Operatore connesso</span>
-      <button class="btn ghost" id="logoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
+      <div class="op-right-actions">
+        <span class="op-badge" id="opUserLabel">Operatore</span>
+        <button class="btn ghost" id="logoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
+      </div>
     </div>
 
     <div class="op-grid">
@@ -503,7 +512,7 @@
 <section id="viewAdmin">
   <div id="adminAuthPanel" class="auth-card">
     <h2>Accesso Amministratore</h2>
-    <div class="hint">Account automatico: <strong>sitoadmini@esempio.org</strong></div>
+    <div class="hint">Inserisci la password amministratore per gestire sessioni, blocchi e chiave QR.</div>
     <div>
       <label for="adminPassword">Password</label>
       <input type="password" id="adminPassword" autocomplete="current-password" placeholder="••••••••">
@@ -514,8 +523,10 @@
 
   <div id="adminPanel" class="hidden">
     <div class="op-top-bar">
-      <span id="adminUserLabel">Admin connesso</span>
-      <button class="btn ghost" id="adminLogoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
+      <div class="op-right-actions">
+        <span class="op-badge" id="adminUserLabel">Admin</span>
+        <button class="btn ghost" id="adminLogoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
+      </div>
     </div>
 
     <div class="admin-grid">
@@ -575,7 +586,7 @@
      1. CONFIGURAZIONE FIREBASE (lampadina-sync)
   ===================================================================== */
   const OPERATOR_EMAIL = "sitoattivato@operatore.com";
-  const OPERATOR_TECH_PASS = "123456"; // Password dell'account tecnico su Firebase Auth
+  const OPERATOR_TECH_PASS = "123456";
   const ADMIN_EMAIL = "sitoadmin@esempio.org";
 
   const firebaseConfig = {
@@ -605,10 +616,13 @@
   let isOperatorAuthed = false;
   let isAdminAuthed = false;
   let applyingRemote = false;
+  let forcingLogout = false;
 
   let currentSessionId = null;
   let sessionsUnsub = null;
   let blockedUnsub = null;
+  let opConfigUnsub = null;
+  let opBlockedUnsub = null;
   let currentEventConfig = { sport: "basket", qrToken: "INIT-BASKET", updatedAt: 0 };
 
   function normalizeBlockKey(raw){
@@ -1060,6 +1074,49 @@
     if (typeof blockedUnsub === "function") { blockedUnsub(); blockedUnsub = null; }
   }
 
+  function stopOperatorWatchers(){
+    if (typeof opConfigUnsub === "function") { opConfigUnsub(); opConfigUnsub = null; }
+    if (typeof opBlockedUnsub === "function") { opBlockedUnsub(); opBlockedUnsub = null; }
+  }
+
+  async function forceOperatorLogout(reasonText){
+    if (forcingLogout || !isOperatorAuthed) return;
+    forcingLogout = true;
+    try {
+      await doLogout();
+      setView("operatore");
+      document.getElementById("authMsg").textContent = reasonText;
+    } finally {
+      forcingLogout = false;
+    }
+  }
+
+  function startOperatorWatchers(){
+    stopOperatorWatchers();
+    const tokenUsed = (sessionStorage.getItem("op_token_used") || "").trim();
+    const nameUsed = (sessionStorage.getItem("op_display_name") || "").trim();
+    const normName = normalizeBlockKey(nameUsed);
+    const normToken = normalizeBlockKey(tokenUsed);
+
+    opConfigUnsub = onValue(eventConfigRef, (snap) => {
+      if (!isOperatorAuthed || !snap.exists()) return;
+      const remoteToken = (snap.val()?.qrToken || "").trim();
+      if (tokenUsed && remoteToken && remoteToken !== tokenUsed) {
+        forceOperatorLogout("Chiave di accesso modificata: effettua nuovamente il login.");
+      }
+    });
+
+    opBlockedUnsub = onValue(blockedRef, (snap) => {
+      if (!isOperatorAuthed || !snap.exists()) return;
+      const blockedData = snap.val() || {};
+      const byName = normName && blockedData[normName]?.blocked;
+      const byToken = normToken && blockedData[normToken]?.blocked;
+      if (byName || byToken) {
+        forceOperatorLogout("Il tuo accesso è stato bloccato dall'amministratore.");
+      }
+    });
+  }
+
   function renderSessions(val){
     const container = document.getElementById("activeSessionsList");
     container.innerHTML = "";
@@ -1165,20 +1222,22 @@
       isOperatorAuthed = true;
       authPanel.classList.add("hidden");
       operatorPanel.classList.remove("hidden");
-      userLabel.textContent = savedOpName ? `Operatore: ${savedOpName}` : `Operatore: ${user.email}`;
+      userLabel.textContent = savedOpName ? `Operatore: ${savedOpName}` : "Operatore";
       msg.textContent = "";
+      startOperatorWatchers();
     } else {
       isOperatorAuthed = false;
+      stopOperatorWatchers();
       authPanel.classList.remove("hidden");
       operatorPanel.classList.add("hidden");
-      userLabel.textContent = "";
+      userLabel.textContent = "Operatore";
     }
 
     if (user && user.email === ADMIN_EMAIL) {
       isAdminAuthed = true;
       adminAuthPanel.classList.add("hidden");
       adminPanel.classList.remove("hidden");
-      adminUserLabel.textContent = `Admin: ${user.email}`;
+      adminUserLabel.textContent = "Admin";
       document.getElementById("adminAuthMsg").textContent = "";
       startAdminListeners();
     } else {
@@ -1186,7 +1245,7 @@
       stopAdminListeners();
       adminAuthPanel.classList.remove("hidden");
       adminPanel.classList.add("hidden");
-      adminUserLabel.textContent = "";
+      adminUserLabel.textContent = "Admin";
     }
   }
 
@@ -1228,12 +1287,14 @@
 
       currentSessionId = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
       sessionStorage.setItem("op_display_name", nameRaw);
+      sessionStorage.setItem("op_token_used", tokenRaw);
       sessionStorage.setItem("op_session_id", currentSessionId);
 
       const sRef = ref(db, `${SESSIONS_PATH}/${currentSessionId}`);
       await set(sRef, {
         name: nameRaw,
         code: tokenRaw,
+        tokenUsed: tokenRaw,
         sport: cfg?.sport || "basket",
         joinedAt: Date.now(),
         lastSeen: Date.now()
@@ -1266,12 +1327,14 @@
   });
 
   async function doLogout(){
+    stopOperatorWatchers();
     const sid = currentSessionId || sessionStorage.getItem("op_session_id");
     if (sid) {
       await remove(ref(db, `${SESSIONS_PATH}/${sid}`)).catch(()=>{});
       currentSessionId = null;
       sessionStorage.removeItem("op_session_id");
       sessionStorage.removeItem("op_display_name");
+      sessionStorage.removeItem("op_token_used");
     }
     await signOut(auth).catch(()=>{});
   }
