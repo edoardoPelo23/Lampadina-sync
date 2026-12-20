@@ -279,7 +279,7 @@
       <button class="home-card" id="goOperatoreBtn">
         <span class="badge">🎛️</span>
         <span class="title">Operatore</span>
-        <span class="desc">Accesso con password per controllare punteggio, cronometri, falli e sirena.</span>
+        <span class="desc">Inserisci il tuo nome e la chiave di turno ricevuta dall'amministratore.</span>
       </button>
       <button class="home-card" id="goAdminBtn">
         <span class="badge">🛡️</span>
@@ -342,10 +342,14 @@
 <section id="viewOperatore">
   <div id="authPanel" class="auth-card">
     <h2>Accesso Operatore</h2>
-    <div class="hint">Account: <strong>sitoattivato@operatore.com</strong></div>
+    <div class="hint">Compila entrambi i campi: il tuo <strong>nome</strong> (visibile all'Admin) e la <strong>chiave di turno</strong> generata dall'Amministratore.</div>
     <div>
-      <label for="opPassword">Password operatore</label>
-      <input type="password" id="opPassword" autocomplete="current-password" placeholder="••••••••">
+      <label for="opName">Nome operatore</label>
+      <input type="text" id="opName" autocomplete="off" maxlength="24" placeholder="es. Marco">
+    </div>
+    <div>
+      <label for="opPassword">Chiave / Password di turno</label>
+      <input type="password" id="opPassword" autocomplete="off" placeholder="es. BASKET-0MTLC">
     </div>
     <button class="btn primary wide" id="loginBtn">Accedi come Operatore</button>
     <div class="auth-msg" id="authMsg"></div>
@@ -499,11 +503,7 @@
 <section id="viewAdmin">
   <div id="adminAuthPanel" class="auth-card">
     <h2>Accesso Amministratore</h2>
-    <div class="hint">Usa l'account autenticato su Firebase Authentication per gestire sessioni, blocchi e configurazione evento.</div>
-    <div>
-      <label for="adminEmail">Email amministratore</label>
-      <input type="email" id="adminEmail" autocomplete="username" placeholder="admin@esempio.it">
-    </div>
+    <div class="hint">Account automatico: <strong>sitoadmini@esempio.org</strong></div>
     <div>
       <label for="adminPassword">Password</label>
       <input type="password" id="adminPassword" autocomplete="current-password" placeholder="••••••••">
@@ -521,7 +521,7 @@
     <div class="admin-grid">
       <div class="admin-card">
         <h3>Operatori collegati ora (active_sessions)</h3>
-        <div class="hint">In attesa del widget operatore con certificazione nome/codice. Qui compariranno le sessioni attive in tempo reale.</div>
+        <div class="hint">Qui compaiono in tempo reale gli operatori connessi con la chiave di turno.</div>
         <div id="activeSessionsList" class="list-box">
           <div class="list-item"><span class="hint">Nessun operatore collegato.</span></div>
         </div>
@@ -530,8 +530,8 @@
       <div class="admin-card">
         <h3>Blocca / Sblocca operatore (blocked_operators)</h3>
         <div>
-          <label for="blockKeyInput">Chiave blocco (codice o nome normalizzato)</label>
-          <input id="blockKeyInput" placeholder="es. MARCO_01 o turno-a">
+          <label for="blockKeyInput">Chiave blocco (nome o codice normalizzato)</label>
+          <input id="blockKeyInput" placeholder="es. MARCO o BASKET-0MTLC">
         </div>
         <div>
           <label for="blockReasonInput">Motivo (opzionale)</label>
@@ -553,7 +553,7 @@
           </select>
         </div>
         <div>
-          <label>Token / Codice QR corrente</label>
+          <label>Token / Chiave di turno corrente</label>
           <div class="token-box" id="qrTokenDisplay">—</div>
         </div>
         <div class="admin-row">
@@ -569,12 +569,14 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  import { getDatabase, ref, set, get, remove, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
   /* =====================================================================
      1. CONFIGURAZIONE FIREBASE (lampadina-sync)
   ===================================================================== */
   const OPERATOR_EMAIL = "sitoattivato@operatore.com";
+  const OPERATOR_TECH_PASS = "123456"; // Password dell'account tecnico su Firebase Auth
+  const ADMIN_EMAIL = "sitoadmin@esempio.org";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB8HvLi3alJed2ztrqfRBEDerW97NZF510",
@@ -604,9 +606,14 @@
   let isAdminAuthed = false;
   let applyingRemote = false;
 
+  let currentSessionId = null;
   let sessionsUnsub = null;
   let blockedUnsub = null;
   let currentEventConfig = { sport: "basket", qrToken: "INIT-BASKET", updatedAt: 0 };
+
+  function normalizeBlockKey(raw){
+    return (raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_").slice(0, 40);
+  }
 
   /* =====================================================================
      2. STATO CENTRALE DELLA PARTITA
@@ -1058,16 +1065,34 @@
     container.innerHTML = "";
     const entries = val && typeof val === "object" ? Object.entries(val) : [];
     if (!entries.length) {
-      container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore collegato (in attesa del widget operatore).</span></div>';
+      container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore collegato.</span></div>';
       return;
     }
     for (const [id, info] of entries) {
       const row = document.createElement("div");
       row.className = "list-item";
       const name = info?.name || id;
-      const code = info?.code ? ` · #${info.code}` : "";
+      const code = info?.code ? ` · ${info.code}` : "";
       const sport = info?.sport ? ` · ${info.sport}` : "";
-      row.innerHTML = `<div><strong>${name}</strong><span class="hint">${code}${sport}</span></div>`;
+      const left = document.createElement("div");
+      left.innerHTML = `<strong>${name}</strong><span class="hint">${code}${sport}</span>`;
+      const blockBtn = document.createElement("button");
+      blockBtn.className = "btn bad";
+      blockBtn.style.padding = "6px 10px";
+      blockBtn.style.fontSize = "12px";
+      blockBtn.textContent = "Blocca";
+      blockBtn.addEventListener("click", async () => {
+        const key = normalizeBlockKey(name);
+        if (!key) return;
+        await set(ref(db, `${BLOCKED_PATH}/${key}`), {
+          blocked: true,
+          reason: "Bloccato da Admin",
+          updatedAt: Date.now()
+        }).catch(()=>{});
+        await remove(ref(db, `${SESSIONS_PATH}/${id}`)).catch(()=>{});
+      });
+      row.appendChild(left);
+      row.appendChild(blockBtn);
       container.appendChild(row);
     }
   }
@@ -1134,30 +1159,31 @@
     const adminPanel = document.getElementById("adminPanel");
     const adminUserLabel = document.getElementById("adminUserLabel");
 
-    if (user) {
-      isOperatorAuthed = true;
-      isAdminAuthed = true;
+    const savedOpName = sessionStorage.getItem("op_display_name") || "";
 
+    if (user && user.email === OPERATOR_EMAIL) {
+      isOperatorAuthed = true;
       authPanel.classList.add("hidden");
       operatorPanel.classList.remove("hidden");
-      userLabel.textContent = `Operatore: ${user.email}`;
+      userLabel.textContent = savedOpName ? `Operatore: ${savedOpName}` : `Operatore: ${user.email}`;
       msg.textContent = "";
+    } else {
+      isOperatorAuthed = false;
+      authPanel.classList.remove("hidden");
+      operatorPanel.classList.add("hidden");
+      userLabel.textContent = "";
+    }
 
+    if (user && user.email === ADMIN_EMAIL) {
+      isAdminAuthed = true;
       adminAuthPanel.classList.add("hidden");
       adminPanel.classList.remove("hidden");
       adminUserLabel.textContent = `Admin: ${user.email}`;
       document.getElementById("adminAuthMsg").textContent = "";
-
       startAdminListeners();
     } else {
-      isOperatorAuthed = false;
       isAdminAuthed = false;
       stopAdminListeners();
-
-      authPanel.classList.remove("hidden");
-      operatorPanel.classList.add("hidden");
-      userLabel.textContent = "";
-
       adminAuthPanel.classList.remove("hidden");
       adminPanel.classList.add("hidden");
       adminUserLabel.textContent = "";
@@ -1165,36 +1191,93 @@
   }
 
   document.getElementById("loginBtn").addEventListener("click", async () => {
-    const pass = document.getElementById("opPassword").value;
+    const nameRaw = document.getElementById("opName").value.trim();
+    const tokenRaw = document.getElementById("opPassword").value.trim();
     const msg = document.getElementById("authMsg");
-    msg.textContent = "Accesso in corso...";
+
+    if (!nameRaw || !tokenRaw) {
+      msg.textContent = "Inserisci sia il nome operatore sia la chiave di turno.";
+      return;
+    }
+
+    msg.textContent = "Verifica chiave di turno...";
     try {
-      await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, pass);
+      const cfgSnap = await get(eventConfigRef);
+      const cfg = cfgSnap.exists() ? cfgSnap.val() : null;
+      const expectedToken = (cfg?.qrToken || "").trim();
+
+      if (!expectedToken || tokenRaw !== expectedToken) {
+        msg.textContent = "Chiave di turno errata o non valida.";
+        return;
+      }
+
+      await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, OPERATOR_TECH_PASS);
+
+      const normName = normalizeBlockKey(nameRaw);
+      const normToken = normalizeBlockKey(tokenRaw);
+      const [bName, bToken] = await Promise.all([
+        get(ref(db, `${BLOCKED_PATH}/${normName}`)),
+        get(ref(db, `${BLOCKED_PATH}/${normToken}`))
+      ]);
+
+      if ((bName.exists() && bName.val()?.blocked) || (bToken.exists() && bToken.val()?.blocked)) {
+        await signOut(auth).catch(()=>{});
+        msg.textContent = "Accesso bloccato dall'amministratore.";
+        return;
+      }
+
+      currentSessionId = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
+      sessionStorage.setItem("op_display_name", nameRaw);
+      sessionStorage.setItem("op_session_id", currentSessionId);
+
+      const sRef = ref(db, `${SESSIONS_PATH}/${currentSessionId}`);
+      await set(sRef, {
+        name: nameRaw,
+        code: tokenRaw,
+        sport: cfg?.sport || "basket",
+        joinedAt: Date.now(),
+        lastSeen: Date.now()
+      });
+      onDisconnect(sRef).remove().catch(()=>{});
+
       document.getElementById("opPassword").value = "";
+      document.getElementById("opName").value = "";
+      msg.textContent = "";
     } catch (err) {
-      msg.textContent = "Password errata o account non configurato.";
+      console.error("Errore login operatore:", err);
+      msg.textContent = "Errore di accesso o permessi database.";
     }
   });
 
   document.getElementById("adminLoginBtn").addEventListener("click", async () => {
-    const email = document.getElementById("adminEmail").value.trim();
     const pass = document.getElementById("adminPassword").value;
     const msg = document.getElementById("adminAuthMsg");
+    if (!pass) {
+      msg.textContent = "Inserisci la password amministratore.";
+      return;
+    }
     msg.textContent = "Accesso in corso...";
     try {
-      await signInWithEmailAndPassword(auth, email, pass);
+      await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pass);
       document.getElementById("adminPassword").value = "";
     } catch (err) {
-      msg.textContent = "Credenziali admin non valide.";
+      msg.textContent = "Password admin non valida.";
     }
   });
 
-  document.getElementById("logoutBtn").addEventListener("click", async () => {
+  async function doLogout(){
+    const sid = currentSessionId || sessionStorage.getItem("op_session_id");
+    if (sid) {
+      await remove(ref(db, `${SESSIONS_PATH}/${sid}`)).catch(()=>{});
+      currentSessionId = null;
+      sessionStorage.removeItem("op_session_id");
+      sessionStorage.removeItem("op_display_name");
+    }
     await signOut(auth).catch(()=>{});
-  });
-  document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
-    await signOut(auth).catch(()=>{});
-  });
+  }
+
+  document.getElementById("logoutBtn").addEventListener("click", doLogout);
+  document.getElementById("adminLogoutBtn").addEventListener("click", doLogout);
 
   onAuthStateChanged(auth, (user) => {
     updateAuthUI(user);
@@ -1220,10 +1303,6 @@
   /* =====================================================================
      8. EVENTI ADMIN, OPERATORE E TASTI RAPIDI
   ===================================================================== */
-  function normalizeBlockKey(raw){
-    return (raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_").slice(0, 40);
-  }
-
   document.getElementById("addBlockBtn").addEventListener("click", async () => {
     if (!isAdminAuthed) return;
     const key = normalizeBlockKey(document.getElementById("blockKeyInput").value);
@@ -1360,4 +1439,3 @@
 </script>
 </body>
 </html>
-
