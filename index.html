@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Tabellone Basket — lampadina-sync</title>
+<title>Tabellone Sport — lampadina-sync</title>
 <style>
   :root{
     --bg:#0e1015; --panel:#171a21; --panel-2:#1f232c; --border:#2b303c;
@@ -60,7 +60,7 @@
   }
   body.bar-hidden #showBarBtn{display:block;}
 
-  /* ================= HOME (SCHERMATA INIZIALE) ================= */
+  /* ================= HOME ================= */
   #viewHome{display:none; padding:24px 0 40px;}
   body.view-home #viewHome{display:block;}
 
@@ -169,7 +169,7 @@
     max-width:440px; margin:28px auto; background:var(--panel); border:1px solid var(--border);
     border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:12px;
   }
-  .auth-card label, .admin-card label{font-size:12px; color:var(--fg-dim); font-weight:600;}
+  .auth-card label, .admin-card label{font-size:12px; color:var(--fg-dim); font-weight:600; display:block; margin-bottom:4px;}
   .auth-card input, .admin-card input, .admin-card select{
     width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border);
     background:var(--panel-2); color:var(--fg); font-size:14px;
@@ -178,7 +178,7 @@
   .admin-msg{font-size:12px; color:#6ce5a3; min-height:18px;}
 
   .op-top-bar{
-    display:flex; justify-content:flex-end; align-items:center; gap:10px;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
     margin-bottom:12px; flex-wrap:wrap; font-size:13px; color:var(--fg-dim);
   }
   .op-right-actions{
@@ -186,8 +186,9 @@
   }
   .op-badge{
     background:var(--panel-2); border:1px solid var(--border); color:var(--fg);
-    padding:6px 12px; border-radius:999px; font-weight:600; font-size:13px;
+    padding:6px 12px; border-radius:999px; font-weight:700; font-size:13px;
   }
+  .op-badge.sport{border-color:rgba(255,122,26,.5); color:#ffb37a;}
 
   .op-grid, .admin-grid{
     display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
@@ -238,17 +239,24 @@
   .footer-hint{text-align:center; color:var(--fg-dim); font-size:11px; padding:14px 0;}
   .hidden{display:none !important;}
 
-  .list-box{display:flex; flex-direction:column; gap:8px;}
+  .list-box{display:flex; flex-direction:column; gap:8px; max-height:320px; overflow:auto;}
   .list-item{
     display:flex; justify-content:space-between; align-items:center; gap:10px;
     background:var(--panel-2); border:1px solid var(--border); border-radius:10px;
     padding:10px 12px; font-size:13px; flex-wrap:wrap;
   }
-  .token-box{
-    font-family:var(--mono); font-size:13px; background:var(--panel-2);
-    border:1px solid var(--border); border-radius:10px; padding:10px 12px;
-    word-break:break-all; color:#ffd166;
+  .tag{
+    font-size:11px; padding:2px 8px; border-radius:999px; font-weight:700;
+    border:1px solid var(--border); color:var(--fg-dim); background:var(--panel);
   }
+  .tag.on{border-color:rgba(26,163,90,.55); color:#6ce5a3;}
+  .tag.off{border-color:rgba(226,59,59,.55); color:#ff8c8c;}
+
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:10px 12px;
+  }
+  .toggle-row input[type="checkbox"]{width:20px; height:20px; accent-color:var(--accent); cursor:pointer;}
 
   @media (max-width:640px){
     .op-grid, .admin-grid{grid-template-columns:1fr;}
@@ -286,12 +294,12 @@
       <button class="home-card" id="goOperatoreBtn">
         <span class="badge">🎛️</span>
         <span class="title">Operatore</span>
-        <span class="desc">Inserisci il tuo nome e la chiave di turno ricevuta dall'amministratore.</span>
+        <span class="desc">Accedi con nome e password assegnati dall'amministratore per la tua classe sportiva.</span>
       </button>
       <button class="home-card" id="goAdminBtn">
         <span class="badge">🛡️</span>
         <span class="title">Amministratore</span>
-        <span class="desc">Sessioni attive, blocco/sblocco operatori e configurazione sport/QR.</span>
+        <span class="desc">Crea account operatori, monitora chi è online, gestisci blocchi e classi sport.</span>
       </button>
     </div>
   </div>
@@ -332,15 +340,9 @@
     </div>
 
     <div class="foot-row">
-      <div class="foot-block">
-        <span class="lbl">FALLI CASA</span>
-      </div>
-      <div class="foot-block">
-        <span class="lbl" id="statusLine">—</span>
-      </div>
-      <div class="foot-block">
-        <span class="lbl">FALLI OSPITI</span>
-      </div>
+      <div class="foot-block"><span class="lbl">FALLI CASA</span></div>
+      <div class="foot-block"><span class="lbl" id="statusLine">—</span></div>
+      <div class="foot-block"><span class="lbl">FALLI OSPITI</span></div>
     </div>
   </div>
 </section>
@@ -349,14 +351,14 @@
 <section id="viewOperatore">
   <div id="authPanel" class="auth-card">
     <h2>Accesso Operatore</h2>
-    <div class="hint">Compila entrambi i campi: il tuo <strong>nome</strong> (visibile all'Admin) e la <strong>chiave di turno</strong> generata dall'Amministratore.</div>
+    <div class="hint">Inserisci il <strong>nome</strong> e la <strong>password</strong> assegnati dall'Amministratore. L'accesso è consentito solo se la tua classe sportiva è attiva e il tuo account non è bloccato.</div>
     <div>
       <label for="opName">Nome operatore</label>
-      <input type="text" id="opName" autocomplete="off" maxlength="24" placeholder="es. Marco">
+      <input type="text" id="opName" autocomplete="username" maxlength="24" placeholder="es. Mario">
     </div>
     <div>
-      <label for="opPassword">Chiave / Password di turno</label>
-      <input type="password" id="opPassword" autocomplete="off" placeholder="es. BASKET-0MTLC">
+      <label for="opPassword">Password</label>
+      <input type="password" id="opPassword" autocomplete="current-password" placeholder="••••••••">
     </div>
     <button class="btn primary wide" id="loginBtn">Accedi come Operatore</button>
     <div class="auth-msg" id="authMsg"></div>
@@ -364,8 +366,10 @@
 
   <div id="operatorPanel" class="hidden">
     <div class="op-top-bar">
+      <span class="hint" id="opActiveClassesHint">Classi attive: —</span>
       <div class="op-right-actions">
-        <span class="op-badge" id="opUserLabel">Operatore</span>
+        <span class="op-badge" id="opUserLabel">Operatore: —</span>
+        <span class="op-badge sport" id="opSportLabel">Classe: —</span>
         <button class="btn ghost" id="logoutBtn" style="padding:7px 12px; font-size:13px;">Esci</button>
       </div>
     </div>
@@ -504,15 +508,15 @@
         </div>
       </div>
     </div>
-    <div class="footer-hint">Tabellone Basket · sincronizzato su Firebase Realtime Database</div>
+    <div class="footer-hint">Tabellone Sport · sincronizzato su Firebase Realtime Database</div>
   </div>
 </section>
 
-<!-- ============ VISTA AMMINISTRATORE ============ -->
+<!-- ============ VISTA AMMINISTRATORE (5 WIDGET) ============ -->
 <section id="viewAdmin">
   <div id="adminAuthPanel" class="auth-card">
     <h2>Accesso Amministratore</h2>
-    <div class="hint">Inserisci la password amministratore per gestire sessioni, blocchi e chiave QR.</div>
+    <div class="hint">Inserisci la password dell'unico account amministratore.</div>
     <div>
       <label for="adminPassword">Password</label>
       <input type="password" id="adminPassword" autocomplete="current-password" placeholder="••••••••">
@@ -530,48 +534,83 @@
     </div>
 
     <div class="admin-grid">
+      <!-- WIDGET 1: Creazione account operatore -->
       <div class="admin-card">
-        <h3>Operatori collegati ora (active_sessions)</h3>
-        <div class="hint">Qui compaiono in tempo reale gli operatori connessi con la chiave di turno.</div>
+        <h3>1. Crea account operatore</h3>
+        <div>
+          <label for="newOpName">Nome operatore</label>
+          <input id="newOpName" maxlength="24" placeholder="es. Mario">
+        </div>
+        <div>
+          <label for="newOpPassword">Password</label>
+          <input type="text" id="newOpPassword" maxlength="40" placeholder="es. Mario123!">
+        </div>
+        <div>
+          <label for="newOpSport">Classe / Sport</label>
+          <select id="newOpSport">
+            <option value="basket">Basket</option>
+            <option value="calcio">Calcio</option>
+            <option value="pallavolo">Pallavolo</option>
+          </select>
+        </div>
+        <button class="btn primary wide" id="createOpBtn">Salva account operatore</button>
+        <div class="admin-msg" id="createOpMsg"></div>
+      </div>
+
+      <!-- WIDGET 2: Operatori attivi in quel momento -->
+      <div class="admin-card">
+        <h3>2. Operatori attivi ora</h3>
+        <div class="hint">Mostra solo chi è effettivamente loggato in questo momento (rimozione automatica alla disconnessione).</div>
         <div id="activeSessionsList" class="list-box">
-          <div class="list-item"><span class="hint">Nessun operatore collegato.</span></div>
+          <div class="list-item"><span class="hint">Nessun operatore attivo.</span></div>
         </div>
       </div>
 
+      <!-- WIDGET 3: Persone bloccate (priorità assoluta) -->
       <div class="admin-card">
-        <h3>Blocca / Sblocca operatore (blocked_operators)</h3>
+        <h3>3. Operatori bloccati</h3>
+        <div class="hint">Il blocco individuale ha priorità anche se la classe sportiva dell'operatore è attiva.</div>
         <div>
-          <label for="blockKeyInput">Chiave blocco (nome o codice normalizzato)</label>
-          <input id="blockKeyInput" placeholder="es. MARCO o BASKET-0MTLC">
+          <label for="blockOpSelect">Seleziona operatore o inserisci nome</label>
+          <input id="blockKeyInput" list="operatorsDatalist" placeholder="es. Mario">
+          <datalist id="operatorsDatalist"></datalist>
         </div>
         <div>
           <label for="blockReasonInput">Motivo (opzionale)</label>
-          <input id="blockReasonInput" placeholder="es. Cambio turno / accesso non autorizzato">
+          <input id="blockReasonInput" placeholder="es. Sospeso per questo turno">
         </div>
         <button class="btn bad wide" id="addBlockBtn">Blocca operatore</button>
         <div class="admin-msg" id="adminBlockMsg"></div>
         <div id="blockedList" class="list-box"></div>
       </div>
 
+      <!-- WIDGET 4: Attivazione classi / sport -->
       <div class="admin-card">
-        <h3>Evento, Sport &amp; QR Token (event_config)</h3>
-        <div>
-          <label for="sportSelect">Sport attivo</label>
-          <select id="sportSelect">
-            <option value="basket">Basket</option>
-            <option value="volley">Volley</option>
-            <option value="calcio5">Calcio a 5</option>
-          </select>
+        <h3>4. Classi / Sport attivi</h3>
+        <div class="hint">Attiva una o più classi: gli operatori di una classe non attiva non possono entrare.</div>
+        <label class="toggle-row">
+          <span>🏀 Classe Basket</span>
+          <input type="checkbox" id="classBasketToggle" checked>
+        </label>
+        <label class="toggle-row">
+          <span>⚽ Classe Calcio</span>
+          <input type="checkbox" id="classCalcioToggle">
+        </label>
+        <label class="toggle-row">
+          <span>🏐 Classe Pallavolo</span>
+          <input type="checkbox" id="classPallavoloToggle">
+        </label>
+        <button class="btn blue wide" id="saveClassesBtn">Salva classi attive</button>
+        <div class="admin-msg" id="adminClassesMsg"></div>
+      </div>
+
+      <!-- WIDGET 5: Elenco completo operatori creati -->
+      <div class="admin-card">
+        <h3>5. Tutti gli operatori creati</h3>
+        <div class="hint">Gestione rapida di classe, blocco/sblocco ed eliminazione (fino a ~10 operatori).</div>
+        <div id="allOperatorsList" class="list-box">
+          <div class="list-item"><span class="hint">Nessun operatore creato.</span></div>
         </div>
-        <div>
-          <label>Token / Chiave di turno corrente</label>
-          <div class="token-box" id="qrTokenDisplay">—</div>
-        </div>
-        <div class="admin-row">
-          <button class="btn blue wide" id="saveEventConfigBtn">Salva sport</button>
-          <button class="btn primary wide" id="rotateQrBtn">Rigenera QR Token</button>
-        </div>
-        <div class="admin-msg" id="adminConfigMsg"></div>
       </div>
     </div>
   </div>
@@ -580,7 +619,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getDatabase, ref, set, get, remove, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  import { getDatabase, ref, set, get, update, remove, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
   /* =====================================================================
      1. CONFIGURAZIONE FIREBASE (lampadina-sync)
@@ -588,6 +627,12 @@
   const OPERATOR_EMAIL = "sitoattivato@operatore.com";
   const OPERATOR_TECH_PASS = "123456";
   const ADMIN_EMAIL = "sitoadmin@esempio.org";
+
+  const SPORTS = {
+    basket: "Basket",
+    calcio: "Calcio",
+    pallavolo: "Pallavolo"
+  };
 
   const firebaseConfig = {
     apiKey: "AIzaSyB8HvLi3alJed2ztrqfRBEDerW97NZF510",
@@ -600,18 +645,20 @@
   };
 
   const DB_PATH = "scoreboard/basket";
+  const OPERATORS_PATH = "operators";
   const SESSIONS_PATH = "active_sessions";
   const BLOCKED_PATH = "blocked_operators";
-  const EVENT_CONFIG_PATH = "event_config";
+  const SPORT_CLASSES_PATH = "sport_classes";
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getDatabase(app);
 
   const dbRef = ref(db, DB_PATH);
+  const operatorsRef = ref(db, OPERATORS_PATH);
   const sessionsRef = ref(db, SESSIONS_PATH);
   const blockedRef = ref(db, BLOCKED_PATH);
-  const eventConfigRef = ref(db, EVENT_CONFIG_PATH);
+  const sportClassesRef = ref(db, SPORT_CLASSES_PATH);
 
   let isOperatorAuthed = false;
   let isAdminAuthed = false;
@@ -621,10 +668,16 @@
   let currentSessionId = null;
   let sessionsUnsub = null;
   let blockedUnsub = null;
-  let opConfigUnsub = null;
+  let operatorsAdminUnsub = null;
+
+  let opClassesUnsub = null;
   let opBlockedUnsub = null;
   let opSessionUnsub = null;
-  let currentEventConfig = { sport: "basket", qrToken: "INIT-BASKET", updatedAt: 0 };
+  let opAccountUnsub = null;
+
+  let latestOperatorsMap = {};
+  let latestBlockedMap = {};
+  let latestSportClasses = { basket: true, calcio: false, pallavolo: false };
 
   function normalizeKey(raw){
     return (raw || "")
@@ -636,6 +689,17 @@
       .replace(/_+/g, "_")
       .replace(/^_|_$/g, "")
       .slice(0, 40);
+  }
+
+  function formatSport(sport){
+    return SPORTS[sport] || sport || "—";
+  }
+
+  function formatActiveClassesText(classes){
+    const active = Object.entries(SPORTS)
+      .filter(([key]) => Boolean(classes?.[key]))
+      .map(([, label]) => label);
+    return active.length ? `Classi attive: ${active.join(", ")}` : "Classi attive: nessuna";
   }
 
   /* =====================================================================
@@ -762,8 +826,7 @@
   ===================================================================== */
   function mutateScore(side, delta){
     if (!isOperatorAuthed) return;
-    const t = gameState.teams[side];
-    t.score = Math.max(0, t.score + delta);
+    gameState.teams[side].score = Math.max(0, gameState.teams[side].score + delta);
     afterMutate();
   }
 
@@ -776,8 +839,7 @@
 
   function mutateFoul(side, delta){
     if (!isOperatorAuthed) return;
-    const t = gameState.teams[side];
-    t.fouls = Math.min(9, Math.max(0, t.fouls + delta));
+    gameState.teams[side].fouls = Math.min(9, Math.max(0, gameState.teams[side].fouls + delta));
     afterMutate();
   }
 
@@ -988,6 +1050,12 @@
 
     document.getElementById("possToggle").textContent =
       "Possesso: " + (gameState.possession === "home" ? `${h.name} →` : `← ${a.name}`);
+
+    const name = sessionStorage.getItem("op_display_name") || "—";
+    const sport = sessionStorage.getItem("op_sport") || "";
+    document.getElementById("opUserLabel").textContent = `Operatore: ${name}`;
+    document.getElementById("opSportLabel").textContent = `Classe: ${sport ? formatSport(sport) : "—"}`;
+    document.getElementById("opActiveClassesHint").textContent = formatActiveClassesText(latestSportClasses);
   }
 
   function renderAll(){
@@ -1081,12 +1149,14 @@
   function stopAdminListeners(){
     if (typeof sessionsUnsub === "function") { sessionsUnsub(); sessionsUnsub = null; }
     if (typeof blockedUnsub === "function") { blockedUnsub(); blockedUnsub = null; }
+    if (typeof operatorsAdminUnsub === "function") { operatorsAdminUnsub(); operatorsAdminUnsub = null; }
   }
 
   function stopOperatorWatchers(){
-    if (typeof opConfigUnsub === "function") { opConfigUnsub(); opConfigUnsub = null; }
+    if (typeof opClassesUnsub === "function") { opClassesUnsub(); opClassesUnsub = null; }
     if (typeof opBlockedUnsub === "function") { opBlockedUnsub(); opBlockedUnsub = null; }
     if (typeof opSessionUnsub === "function") { opSessionUnsub(); opSessionUnsub = null; }
+    if (typeof opAccountUnsub === "function") { opAccountUnsub(); opAccountUnsub = null; }
   }
 
   async function forceOperatorLogout(reasonText){
@@ -1103,67 +1173,86 @@
     }
   }
 
+  function isOperatorBlockedByMap(normKey, blockedMap){
+    if (!normKey || !blockedMap) return false;
+    return Object.entries(blockedMap).some(([k, v]) => v?.blocked && normalizeKey(k) === normKey);
+  }
+
   function startOperatorWatchers(){
     stopOperatorWatchers();
     const sid = currentSessionId || sessionStorage.getItem("op_session_id") || "";
-    const tokenUsed = (sessionStorage.getItem("op_token_used") || "").trim();
-    const nameUsed = (sessionStorage.getItem("op_display_name") || "").trim();
-    const normName = normalizeKey(nameUsed);
-    const normToken = normalizeKey(tokenUsed);
+    const opKey = sessionStorage.getItem("op_key") || "";
+    const opSport = sessionStorage.getItem("op_sport") || "";
 
-    const labelEl = document.getElementById("opUserLabel");
-    if (labelEl) labelEl.textContent = nameUsed ? `Operatore: ${nameUsed}` : "Operatore";
+    renderOperator();
 
-    opConfigUnsub = onValue(eventConfigRef, (snap) => {
-      if (!isOperatorAuthed || !snap.exists()) return;
-      const remoteToken = (snap.val()?.qrToken || "").trim();
-      if (tokenUsed && remoteToken && remoteToken !== tokenUsed) {
-        forceOperatorLogout("Chiave di accesso modificata dall'amministratore.");
+    opClassesUnsub = onValue(sportClassesRef, (snap) => {
+      if (!isOperatorAuthed) return;
+      const classes = snap.exists() ? snap.val() : { basket: true, calcio: false, pallavolo: false };
+      latestSportClasses = classes;
+      renderOperator();
+      if (opSport && !classes?.[opSport]) {
+        forceOperatorLogout(`La classe ${formatSport(opSport)} non è attiva al momento.`);
       }
     });
 
     opBlockedUnsub = onValue(blockedRef, (snap) => {
-      if (!isOperatorAuthed || !snap.exists()) return;
-      const blockedData = snap.val() || {};
-      const isBlocked = Object.entries(blockedData).some(([k, v]) => {
-        if (!v?.blocked) return false;
-        const nk = normalizeKey(k);
-        return (normName && nk === normName) || (normToken && nk === normToken);
-      });
-      if (isBlocked) {
-        forceOperatorLogout("Il tuo accesso è stato bloccato dall'amministratore.");
+      if (!isOperatorAuthed) return;
+      const blockedMap = snap.exists() ? (snap.val() || {}) : {};
+      latestBlockedMap = blockedMap;
+      if (isOperatorBlockedByMap(opKey, blockedMap)) {
+        forceOperatorLogout("Il tuo account è stato bloccato dall'amministratore.");
       }
     });
+
+    if (opKey) {
+      opAccountUnsub = onValue(ref(db, `${OPERATORS_PATH}/${opKey}`), (snap) => {
+        if (!isOperatorAuthed) return;
+        if (!snap.exists()) {
+          forceOperatorLogout("Il tuo account operatore è stato rimosso dall'amministratore.");
+          return;
+        }
+        const acc = snap.val();
+        if (acc?.blocked) {
+          forceOperatorLogout("Il tuo account è stato bloccato dall'amministratore.");
+          return;
+        }
+        if (acc?.sport && acc.sport !== opSport) {
+          sessionStorage.setItem("op_sport", acc.sport);
+          renderOperator();
+          if (!latestSportClasses?.[acc.sport]) {
+            forceOperatorLogout(`La tua nuova classe (${formatSport(acc.sport)}) non è attiva al momento.`);
+          }
+        }
+      });
+    }
 
     if (sid) {
       opSessionUnsub = onValue(ref(db, `${SESSIONS_PATH}/${sid}`), (snap) => {
         if (!isOperatorAuthed) return;
         if (!snap.exists()) {
           forceOperatorLogout("Sessione chiusa dall'amministratore.");
-        } else {
-          const remoteName = snap.val()?.name;
-          if (remoteName && labelEl) labelEl.textContent = `Operatore: ${remoteName}`;
         }
       });
     }
   }
 
+  /* ---------------- RENDER WIDGET ADMIN ---------------- */
   function renderSessions(val){
     const container = document.getElementById("activeSessionsList");
     container.innerHTML = "";
     const entries = val && typeof val === "object" ? Object.entries(val) : [];
     if (!entries.length) {
-      container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore collegato.</span></div>';
+      container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore attivo.</span></div>';
       return;
     }
     for (const [id, info] of entries) {
       const row = document.createElement("div");
       row.className = "list-item";
       const name = info?.name || id;
-      const code = info?.code ? ` · ${info.code}` : "";
-      const sport = info?.sport ? ` · ${info.sport}` : "";
+      const sportLabel = formatSport(info?.sport);
       const left = document.createElement("div");
-      left.innerHTML = `<strong>${name}</strong><span class="hint">${code}${sport}</span>`;
+      left.innerHTML = `<strong>${name}</strong> <span class="tag on">${sportLabel}</span>`;
       const blockBtn = document.createElement("button");
       blockBtn.className = "btn bad";
       blockBtn.style.padding = "6px 10px";
@@ -1173,10 +1262,14 @@
         const key = normalizeKey(name);
         if (!key) return;
         await set(ref(db, `${BLOCKED_PATH}/${key}`), {
+          name,
           blocked: true,
-          reason: "Bloccato da Admin",
+          reason: "Bloccato da Admin (sessione attiva)",
           updatedAt: Date.now()
         }).catch(()=>{});
+        if (latestOperatorsMap[key]) {
+          await update(ref(db, `${OPERATORS_PATH}/${key}`), { blocked: true }).catch(()=>{});
+        }
         await remove(ref(db, `${SESSIONS_PATH}/${id}`)).catch(()=>{});
       });
       row.appendChild(left);
@@ -1188,7 +1281,9 @@
   function renderBlocked(val){
     const container = document.getElementById("blockedList");
     container.innerHTML = "";
-    const entries = val && typeof val === "object" ? Object.entries(val) : [];
+    const entries = val && typeof val === "object"
+      ? Object.entries(val).filter(([, v]) => v?.blocked)
+      : [];
     if (!entries.length) {
       container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore bloccato.</span></div>';
       return;
@@ -1196,9 +1291,10 @@
     for (const [key, info] of entries) {
       const row = document.createElement("div");
       row.className = "list-item";
+      const label = info?.name || key;
       const reason = info?.reason ? ` — ${info.reason}` : "";
       const left = document.createElement("div");
-      left.innerHTML = `<strong>${key}</strong><span class="hint">${reason}</span>`;
+      left.innerHTML = `<strong>${label}</strong> <span class="tag off">BLOCCATO</span><span class="hint">${reason}</span>`;
       const btn = document.createElement("button");
       btn.className = "btn ghost";
       btn.style.padding = "6px 10px";
@@ -1207,9 +1303,12 @@
       btn.addEventListener("click", async () => {
         try {
           await remove(ref(db, `${BLOCKED_PATH}/${key}`));
-          document.getElementById("adminBlockMsg").textContent = `Sbloccato: ${key}`;
+          if (latestOperatorsMap[key]) {
+            await update(ref(db, `${OPERATORS_PATH}/${key}`), { blocked: false });
+          }
+          document.getElementById("adminBlockMsg").textContent = `Sbloccato: ${label}`;
         } catch (err) {
-          document.getElementById("adminBlockMsg").textContent = "Errore sblocco (controlla regole).";
+          document.getElementById("adminBlockMsg").textContent = "Errore durante lo sblocco.";
         }
       });
       row.appendChild(left);
@@ -1218,57 +1317,143 @@
     }
   }
 
+  function renderAllOperators(val){
+    const container = document.getElementById("allOperatorsList");
+    const datalist = document.getElementById("operatorsDatalist");
+    container.innerHTML = "";
+    datalist.innerHTML = "";
+
+    const entries = val && typeof val === "object" ? Object.entries(val) : [];
+    if (!entries.length) {
+      container.innerHTML = '<div class="list-item"><span class="hint">Nessun operatore creato.</span></div>';
+      return;
+    }
+
+    for (const [key, info] of entries) {
+      const name = info?.name || key;
+      const sport = info?.sport || "basket";
+      const isBlocked = Boolean(info?.blocked || latestBlockedMap[key]?.blocked);
+
+      const opt = document.createElement("option");
+      opt.value = name;
+      datalist.appendChild(opt);
+
+      const row = document.createElement("div");
+      row.className = "list-item";
+
+      const left = document.createElement("div");
+      left.innerHTML = `<strong>${name}</strong> <span class="tag">${formatSport(sport)}</span> ` +
+        (isBlocked ? `<span class="tag off">BLOCCATO</span>` : `<span class="tag on">ATTIVO</span>`);
+
+      const actions = document.createElement("div");
+      actions.className = "admin-row";
+
+      const sportSel = document.createElement("select");
+      sportSel.style.width = "auto";
+      sportSel.style.padding = "6px 8px";
+      sportSel.style.fontSize = "12px";
+      for (const [k, label] of Object.entries(SPORTS)) {
+        const o = document.createElement("option");
+        o.value = k;
+        o.textContent = label;
+        if (k === sport) o.selected = true;
+        sportSel.appendChild(o);
+      }
+      sportSel.addEventListener("change", async () => {
+        await update(ref(db, `${OPERATORS_PATH}/${key}`), { sport: sportSel.value }).catch(()=>{});
+      });
+
+      const toggleBlockBtn = document.createElement("button");
+      toggleBlockBtn.className = isBlocked ? "btn ghost" : "btn bad";
+      toggleBlockBtn.style.padding = "6px 10px";
+      toggleBlockBtn.style.fontSize = "12px";
+      toggleBlockBtn.textContent = isBlocked ? "Sblocca" : "Blocca";
+      toggleBlockBtn.addEventListener("click", async () => {
+        if (isBlocked) {
+          await remove(ref(db, `${BLOCKED_PATH}/${key}`)).catch(()=>{});
+          await update(ref(db, `${OPERATORS_PATH}/${key}`), { blocked: false }).catch(()=>{});
+        } else {
+          await set(ref(db, `${BLOCKED_PATH}/${key}`), {
+            name,
+            blocked: true,
+            reason: "Bloccato da Admin",
+            updatedAt: Date.now()
+          }).catch(()=>{});
+          await update(ref(db, `${OPERATORS_PATH}/${key}`), { blocked: true }).catch(()=>{});
+        }
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn ghost";
+      delBtn.style.padding = "6px 10px";
+      delBtn.style.fontSize = "12px";
+      delBtn.textContent = "Elimina";
+      delBtn.addEventListener("click", async () => {
+        await remove(ref(db, `${OPERATORS_PATH}/${key}`)).catch(()=>{});
+        await remove(ref(db, `${BLOCKED_PATH}/${key}`)).catch(()=>{});
+      });
+
+      actions.appendChild(sportSel);
+      actions.appendChild(toggleBlockBtn);
+      actions.appendChild(delBtn);
+
+      row.appendChild(left);
+      row.appendChild(actions);
+      container.appendChild(row);
+    }
+  }
+
   function startAdminListeners(){
     stopAdminListeners();
+
     sessionsUnsub = onValue(sessionsRef, (snap) => {
       renderSessions(snap.exists() ? snap.val() : null);
     }, (err) => {
       console.error("Errore active_sessions:", err);
-      document.getElementById("activeSessionsList").innerHTML =
-        '<div class="list-item"><span class="auth-msg">Errore permessi su active_sessions.</span></div>';
     });
 
     blockedUnsub = onValue(blockedRef, (snap) => {
-      renderBlocked(snap.exists() ? snap.val() : null);
+      latestBlockedMap = snap.exists() ? (snap.val() || {}) : {};
+      renderBlocked(latestBlockedMap);
+      renderAllOperators(latestOperatorsMap);
     }, (err) => {
       console.error("Errore blocked_operators:", err);
-      document.getElementById("blockedList").innerHTML =
-        '<div class="list-item"><span class="auth-msg">Errore permessi su blocked_operators.</span></div>';
+    });
+
+    operatorsAdminUnsub = onValue(operatorsRef, (snap) => {
+      latestOperatorsMap = snap.exists() ? (snap.val() || {}) : {};
+      renderAllOperators(latestOperatorsMap);
+    }, (err) => {
+      console.error("Errore operators:", err);
     });
   }
 
   function updateAuthUI(user){
     const authPanel = document.getElementById("authPanel");
     const operatorPanel = document.getElementById("operatorPanel");
-    const userLabel = document.getElementById("opUserLabel");
     const msg = document.getElementById("authMsg");
 
     const adminAuthPanel = document.getElementById("adminAuthPanel");
     const adminPanel = document.getElementById("adminPanel");
-    const adminUserLabel = document.getElementById("adminUserLabel");
-
-    const savedOpName = sessionStorage.getItem("op_display_name") || "";
 
     if (user && user.email === OPERATOR_EMAIL) {
       isOperatorAuthed = true;
       authPanel.classList.add("hidden");
       operatorPanel.classList.remove("hidden");
-      userLabel.textContent = savedOpName ? `Operatore: ${savedOpName}` : "Operatore";
       msg.textContent = "";
+      renderOperator();
       startOperatorWatchers();
     } else {
       isOperatorAuthed = false;
       stopOperatorWatchers();
       authPanel.classList.remove("hidden");
       operatorPanel.classList.add("hidden");
-      userLabel.textContent = "Operatore";
     }
 
     if (user && user.email === ADMIN_EMAIL) {
       isAdminAuthed = true;
       adminAuthPanel.classList.add("hidden");
       adminPanel.classList.remove("hidden");
-      adminUserLabel.textContent = "Admin";
       document.getElementById("adminAuthMsg").textContent = "";
       startAdminListeners();
     } else {
@@ -1276,70 +1461,83 @@
       stopAdminListeners();
       adminAuthPanel.classList.remove("hidden");
       adminPanel.classList.add("hidden");
-      adminUserLabel.textContent = "Admin";
     }
   }
 
+  /* ---------------- LOGIN OPERATORE (NOME + PASSWORD) ---------------- */
   document.getElementById("loginBtn").addEventListener("click", async () => {
     const nameRaw = document.getElementById("opName").value.trim();
-    const tokenRaw = document.getElementById("opPassword").value.trim();
+    const passRaw = document.getElementById("opPassword").value;
     const msg = document.getElementById("authMsg");
 
-    if (!nameRaw || !tokenRaw) {
-      msg.textContent = "Inserisci sia il nome operatore sia la chiave di turno.";
+    if (!nameRaw || !passRaw) {
+      msg.textContent = "Inserisci sia il nome operatore sia la password.";
       return;
     }
 
-    msg.textContent = "Verifica chiave di turno...";
+    const opKey = normalizeKey(nameRaw);
+    msg.textContent = "Verifica credenziali, blocco e classe sportiva...";
+
     try {
-      const cfgSnap = await get(eventConfigRef);
-      const cfg = cfgSnap.exists() ? cfgSnap.val() : null;
-      const expectedToken = (cfg?.qrToken || "").trim();
-
-      if (!expectedToken || tokenRaw !== expectedToken) {
-        msg.textContent = "Chiave di turno errata o non valida.";
-        return;
-      }
-
-      const sid = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
-      currentSessionId = sid;
-      sessionStorage.setItem("op_display_name", nameRaw);
-      sessionStorage.setItem("op_token_used", tokenRaw);
-      sessionStorage.setItem("op_session_id", sid);
-
       await signInWithEmailAndPassword(auth, OPERATOR_EMAIL, OPERATOR_TECH_PASS);
 
-      const normName = normalizeKey(nameRaw);
-      const normToken = normalizeKey(tokenRaw);
-      const blockedSnap = await get(blockedRef);
-      const blockedData = blockedSnap.exists() ? (blockedSnap.val() || {}) : {};
-      const isBlocked = Object.entries(blockedData).some(([k, v]) => {
-        if (!v?.blocked) return false;
-        const nk = normalizeKey(k);
-        return (normName && nk === normName) || (normToken && nk === normToken);
-      });
+      const [opSnap, blockedSnap, classesSnap] = await Promise.all([
+        get(ref(db, `${OPERATORS_PATH}/${opKey}`)),
+        get(blockedRef),
+        get(sportClassesRef)
+      ]);
 
-      if (isBlocked) {
+      if (!opSnap.exists()) {
         await doLogout();
-        msg.textContent = "Accesso bloccato dall'amministratore.";
+        msg.textContent = "Account operatore non trovato.";
         return;
       }
+
+      const account = opSnap.val() || {};
+      if (account.password !== passRaw) {
+        await doLogout();
+        msg.textContent = "Nome o password non validi.";
+        return;
+      }
+
+      const blockedMap = blockedSnap.exists() ? (blockedSnap.val() || {}) : {};
+      if (account.blocked || isOperatorBlockedByMap(opKey, blockedMap)) {
+        await doLogout();
+        msg.textContent = "Account bloccato dall'amministratore.";
+        return;
+      }
+
+      const classes = classesSnap.exists() ? (classesSnap.val() || {}) : { basket: true, calcio: false, pallavolo: false };
+      latestSportClasses = classes;
+      const opSport = account.sport || "basket";
+      if (!classes[opSport]) {
+        await doLogout();
+        msg.textContent = `La classe ${formatSport(opSport)} non è attiva al momento.`;
+        return;
+      }
+
+      const displayName = account.name || nameRaw;
+      const sid = (crypto.randomUUID ? crypto.randomUUID() : `op_${Date.now()}_${Math.random().toString(36).slice(2,8)}`);
+
+      currentSessionId = sid;
+      sessionStorage.setItem("op_key", opKey);
+      sessionStorage.setItem("op_display_name", displayName);
+      sessionStorage.setItem("op_sport", opSport);
+      sessionStorage.setItem("op_session_id", sid);
 
       const sRef = ref(db, `${SESSIONS_PATH}/${sid}`);
       await set(sRef, {
-        name: nameRaw,
-        code: tokenRaw,
-        tokenUsed: tokenRaw,
-        sport: cfg?.sport || "basket",
-        joinedAt: Date.now(),
-        lastSeen: Date.now()
+        opKey,
+        name: displayName,
+        sport: opSport,
+        joinedAt: Date.now()
       });
       onDisconnect(sRef).remove().catch(()=>{});
 
-      document.getElementById("opUserLabel").textContent = `Operatore: ${nameRaw}`;
-      document.getElementById("opPassword").value = "";
       document.getElementById("opName").value = "";
+      document.getElementById("opPassword").value = "";
       msg.textContent = "";
+      renderOperator();
       startOperatorWatchers();
     } catch (err) {
       console.error("Errore login operatore:", err);
@@ -1347,6 +1545,7 @@
     }
   });
 
+  /* ---------------- LOGIN ADMIN ---------------- */
   document.getElementById("adminLoginBtn").addEventListener("click", async () => {
     const pass = document.getElementById("adminPassword").value;
     const msg = document.getElementById("adminAuthMsg");
@@ -1370,8 +1569,9 @@
       await remove(ref(db, `${SESSIONS_PATH}/${sid}`)).catch(()=>{});
       currentSessionId = null;
       sessionStorage.removeItem("op_session_id");
+      sessionStorage.removeItem("op_key");
       sessionStorage.removeItem("op_display_name");
-      sessionStorage.removeItem("op_token_used");
+      sessionStorage.removeItem("op_sport");
     }
     await signOut(auth).catch(()=>{});
   }
@@ -1393,59 +1593,98 @@
     setSyncPill("Errore lettura DB (controlla regole)", "warn");
   });
 
-  onValue(eventConfigRef, (snapshot) => {
+  onValue(sportClassesRef, (snapshot) => {
     if (!snapshot.exists()) return;
-    currentEventConfig = Object.assign(currentEventConfig, snapshot.val());
-    document.getElementById("sportSelect").value = currentEventConfig.sport || "basket";
-    document.getElementById("qrTokenDisplay").textContent = currentEventConfig.qrToken || "—";
+    latestSportClasses = Object.assign({ basket: true, calcio: false, pallavolo: false }, snapshot.val());
+    document.getElementById("classBasketToggle").checked = Boolean(latestSportClasses.basket);
+    document.getElementById("classCalcioToggle").checked = Boolean(latestSportClasses.calcio);
+    document.getElementById("classPallavoloToggle").checked = Boolean(latestSportClasses.pallavolo);
+    document.getElementById("opActiveClassesHint").textContent = formatActiveClassesText(latestSportClasses);
   });
 
   /* =====================================================================
      8. EVENTI ADMIN, OPERATORE E TASTI RAPIDI
   ===================================================================== */
+  // Widget 1: Crea account operatore
+  document.getElementById("createOpBtn").addEventListener("click", async () => {
+    if (!isAdminAuthed) return;
+    const nameRaw = document.getElementById("newOpName").value.trim();
+    const passRaw = document.getElementById("newOpPassword").value;
+    const sport = document.getElementById("newOpSport").value;
+    const msg = document.getElementById("createOpMsg");
+
+    const opKey = normalizeKey(nameRaw);
+    if (!opKey || !passRaw) {
+      msg.textContent = "Inserisci un nome valido e una password.";
+      return;
+    }
+
+    try {
+      const existing = latestOperatorsMap[opKey];
+      await set(ref(db, `${OPERATORS_PATH}/${opKey}`), {
+        name: nameRaw,
+        password: passRaw,
+        sport,
+        blocked: Boolean(existing?.blocked || latestBlockedMap[opKey]?.blocked),
+        updatedAt: Date.now()
+      });
+      document.getElementById("newOpName").value = "";
+      document.getElementById("newOpPassword").value = "";
+      msg.textContent = `Account salvato: ${nameRaw} (${formatSport(sport)}).`;
+    } catch (err) {
+      console.error(err);
+      msg.textContent = "Errore durante il salvataggio dell'account.";
+    }
+  });
+
+  // Widget 3: Blocca operatore
   document.getElementById("addBlockBtn").addEventListener("click", async () => {
     if (!isAdminAuthed) return;
-    const key = normalizeKey(document.getElementById("blockKeyInput").value);
+    const nameRaw = document.getElementById("blockKeyInput").value.trim();
+    const key = normalizeKey(nameRaw);
     const reason = document.getElementById("blockReasonInput").value.trim().slice(0, 100);
     const msg = document.getElementById("adminBlockMsg");
     if (!key) {
-      msg.textContent = "Inserisci un codice o nome valido.";
+      msg.textContent = "Inserisci un nome operatore valido.";
       return;
     }
     try {
       await set(ref(db, `${BLOCKED_PATH}/${key}`), {
+        name: nameRaw,
         blocked: true,
         reason,
         updatedAt: Date.now()
       });
+      if (latestOperatorsMap[key]) {
+        await update(ref(db, `${OPERATORS_PATH}/${key}`), { blocked: true });
+      }
       document.getElementById("blockKeyInput").value = "";
       document.getElementById("blockReasonInput").value = "";
-      msg.textContent = `Bloccato: ${key}`;
+      msg.textContent = `Bloccato: ${nameRaw}`;
     } catch (err) {
-      msg.textContent = "Errore durante il blocco (controlla regole).";
+      msg.textContent = "Errore durante il blocco.";
     }
   });
 
-  async function saveEventConfig(newToken){
+  // Widget 4: Salva classi attive
+  document.getElementById("saveClassesBtn").addEventListener("click", async () => {
     if (!isAdminAuthed) return;
-    const sport = document.getElementById("sportSelect").value;
-    const qrToken = newToken || currentEventConfig.qrToken || `${sport.toUpperCase()}-0000`;
-    const payload = { sport, qrToken, updatedAt: Date.now() };
+    const payload = {
+      basket: document.getElementById("classBasketToggle").checked,
+      calcio: document.getElementById("classCalcioToggle").checked,
+      pallavolo: document.getElementById("classPallavoloToggle").checked,
+      updatedAt: Date.now()
+    };
     try {
-      await set(eventConfigRef, payload);
-      document.getElementById("adminConfigMsg").textContent = "Configurazione salvata.";
+      await set(sportClassesRef, payload);
+      latestSportClasses = payload;
+      document.getElementById("adminClassesMsg").textContent = "Classi attive aggiornate.";
     } catch (err) {
-      document.getElementById("adminConfigMsg").textContent = "Errore salvataggio configurazione.";
+      document.getElementById("adminClassesMsg").textContent = "Errore salvataggio classi.";
     }
-  }
-
-  document.getElementById("saveEventConfigBtn").addEventListener("click", () => saveEventConfig());
-  document.getElementById("rotateQrBtn").addEventListener("click", () => {
-    const sport = document.getElementById("sportSelect").value.toUpperCase();
-    const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
-    saveEventConfig(`${sport}-${rand}`);
   });
 
+  // Controlli Operatore
   document.querySelectorAll("[data-score]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const [side, delta] = btn.dataset.score.split(":");
